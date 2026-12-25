@@ -276,3 +276,151 @@ export async function updateWorkoutExercise(
     rpe: updated.rpe === null ? null : Number(updated.rpe),
   };
 }
+
+export async function addExerciseToWorkout(
+  userId: string,
+  templateId: string,
+  input: {
+    exercise_name: string;
+    sets: number;
+    reps: string;
+    rest_sec?: number;
+    rpe?: number | null;
+  },
+): Promise<WorkoutExercise | null> {
+  const check = await query<{ id: string }>(
+    `SELECT wt.id
+     FROM workout_templates wt
+     JOIN plan_modes pm ON pm.id = wt.mode_id
+     WHERE wt.id = $1 AND pm.user_id = $2`,
+    [templateId, userId],
+  );
+  if (!check.rows[0]) return null;
+
+  const orderRes = await query<{ max_order: number | null }>(
+    `SELECT MAX(sort_order) AS max_order FROM workout_exercises WHERE template_id = $1`,
+    [templateId],
+  );
+  const nextOrder = (orderRes.rows[0]?.max_order ?? -1) + 1;
+
+  const res = await query<{
+    id: string;
+    template_id: string;
+    exercise_name: string;
+    sets: number;
+    reps: string;
+    rest_sec: number;
+    rpe: string | number | null;
+    sort_order: number;
+  }>(
+    `INSERT INTO workout_exercises (template_id, exercise_name, sets, reps, rest_sec, rpe, sort_order)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id, template_id, exercise_name, sets, reps, rest_sec, rpe, sort_order`,
+    [templateId, input.exercise_name, input.sets, input.reps, input.rest_sec ?? 60, input.rpe ?? null, nextOrder],
+  );
+  const inserted = res.rows[0];
+  if (!inserted) return null;
+  return {
+    ...inserted,
+    rpe: inserted.rpe === null ? null : Number(inserted.rpe),
+  };
+}
+
+export async function deleteWorkoutExercise(userId: string, exerciseId: string): Promise<boolean> {
+  const res = await query(
+    `DELETE FROM workout_exercises we
+     USING workout_templates wt, plan_modes pm
+     WHERE we.id = $1
+       AND we.template_id = wt.id
+       AND wt.mode_id = pm.id
+       AND pm.user_id = $2`,
+    [exerciseId, userId],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+export async function deleteWorkoutTemplate(userId: string, templateId: string): Promise<boolean> {
+  const res = await query(
+    `DELETE FROM workout_templates wt
+     USING plan_modes pm
+     WHERE wt.id = $1 AND wt.mode_id = pm.id AND pm.user_id = $2`,
+    [templateId, userId],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+export async function replaceModeTemplates(params: {
+  userId: string;
+  modeId: string;
+  workouts: Array<{
+    day_of_week: number;
+    split_name: string;
+    exercises: Array<{
+      exercise_name: string;
+      sets: number;
+      reps: string;
+      rest_sec: number;
+      rpe: number;
+      sort_order: number;
+    }>;
+  }>;
+  meals: Array<{
+    meal_order: number;
+    meal_name: string;
+    target_kcal: number;
+    protein_g: number;
+    carbs_g: number;
+    fat_g: number;
+  }>;
+}): Promise<{ workouts_created: number; meals_created: number } | null> {
+  return withTransaction(async (client) => {
+    const modeCheck = await client.query<{ id: string }>(
+      `SELECT id FROM plan_modes WHERE id = $1 AND user_id = $2`,
+      [params.modeId, params.userId],
+    );
+    if (!modeCheck.rows[0]) return null;
+
+    await client.query(`DELETE FROM workout_templates WHERE mode_id = $1`, [params.modeId]);
+    await client.query(`DELETE FROM meal_templates WHERE mode_id = $1`, [params.modeId]);
+
+    for (const wt of params.workouts) {
+      const wtRes = await client.query<{ id: string }>(
+        `INSERT INTO workout_templates (mode_id, day_of_week, split_name)
+         VALUES ($1, $2, $3)
+         RETURNING id`,
+        [params.modeId, wt.day_of_week, wt.split_name],
+      );
+      const wtId = wtRes.rows[0]?.id;
+      if (!wtId) continue;
+
+      for (const ex of wt.exercises) {
+        await client.query(
+          `INSERT INTO workout_exercises (template_id, exercise_name, sets, reps, rest_sec, rpe, sort_order)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [wtId, ex.exercise_name, ex.sets, ex.reps, ex.rest_sec, ex.rpe, ex.sort_order],
+        );
+      }
+    }
+
+    for (const meal of params.meals) {
+      await client.query(
+        `INSERT INTO meal_templates (mode_id, meal_order, meal_name, target_kcal, protein_g, carbs_g, fat_g)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          params.modeId,
+          meal.meal_order,
+          meal.meal_name,
+          meal.target_kcal,
+          meal.protein_g,
+          meal.carbs_g,
+          meal.fat_g,
+        ],
+      );
+    }
+
+    return {
+      workouts_created: params.workouts.length,
+      meals_created: params.meals.length,
+    };
+  });
+}

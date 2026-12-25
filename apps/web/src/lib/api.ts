@@ -16,6 +16,7 @@ import type {
   UserExportPayload,
   UserSummary,
   WeeklyReviewResult,
+  WorkoutExercise,
   WorkoutTemplate,
 } from '@healthy/shared-types';
 
@@ -115,6 +116,49 @@ export const webApi = {
     }),
   activateMode: (id: string) =>
     apiFetch<{ active_mode_id: string }>(`/api/modes/${id}/activate`, { method: 'POST' }),
+  generateModePlan: (id: string) =>
+    apiFetch<{ mode_id: string; workouts_created: number; meals_created: number }>(
+      `/api/modes/${id}/generate-plan`,
+      { method: 'POST' },
+    ),
+
+  // Workouts & Meals CRUD
+  listWorkouts: (modeId: string) =>
+    apiFetch<{ workouts: WorkoutTemplate[] }>(`/api/modes/${modeId}/workouts`),
+  rescheduleWorkout: (templateId: string, day_of_week: number) =>
+    apiFetch<{ workout: WorkoutTemplate }>(`/api/workouts/${templateId}/reschedule`, {
+      method: 'PATCH',
+      body: JSON.stringify({ day_of_week }),
+    }),
+  deleteWorkout: (templateId: string) =>
+    apiFetch<void>(`/api/workouts/${templateId}`, { method: 'DELETE' }),
+  addExercise: (
+    templateId: string,
+    payload: { exercise_name: string; sets: number; reps: string; rest_sec?: number; rpe?: number | null },
+  ) =>
+    apiFetch<{ exercise: WorkoutExercise }>(`/api/workouts/${templateId}/exercises`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateExercise: (
+    exerciseId: string,
+    payload: Partial<Pick<WorkoutExercise, 'exercise_name' | 'sets' | 'reps' | 'rest_sec' | 'rpe'>>,
+  ) =>
+    apiFetch<{ exercise: WorkoutExercise }>(`/api/exercises/${exerciseId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteExercise: (exerciseId: string) =>
+    apiFetch<void>(`/api/exercises/${exerciseId}`, { method: 'DELETE' }),
+  listMeals: (modeId: string) => apiFetch<{ meals: MealTemplate[] }>(`/api/modes/${modeId}/meals`),
+  swapMeal: (
+    mealId: string,
+    payload: Partial<Pick<MealTemplate, 'meal_name' | 'target_kcal' | 'protein_g' | 'carbs_g' | 'fat_g'>>,
+  ) =>
+    apiFetch<{ meal: MealTemplate }>(`/api/meals/${mealId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 
   // Dashboard & Daily Logs
   getDashboard: () => apiFetch<DashboardResponse>('/api/dashboard'),

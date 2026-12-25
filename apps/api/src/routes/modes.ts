@@ -1,4 +1,8 @@
-import { calculateHealthMetrics } from '@healthy/health-engine';
+import {
+  calculateHealthMetrics,
+  generateMealPlan,
+  generateWorkoutPlan,
+} from '@healthy/health-engine';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../lib/auth.js';
@@ -12,6 +16,7 @@ import {
   updatePlanMode,
 } from '../repositories/planModeRepository.js';
 import { getBaseProfile } from '../repositories/profileRepository.js';
+import { replaceModeTemplates } from '../repositories/templateRepository.js';
 
 const createModeSchema = z.object({
   name: z.string().min(1).max(80),
@@ -114,7 +119,65 @@ export async function modeRoutes(app: FastifyInstance): Promise<void> {
       scheduleDays: parsed.data.schedule_days ?? [],
     });
 
+    // Auto-design starter workout & meal templates like an online trainer
+    const profile = await getBaseProfile(userId);
+    const workouts = generateWorkoutPlan({
+      goal_type: mode.goal_type,
+      workout_days_per_week: mode.workout_days_per_week,
+      session_duration_min: mode.session_duration_min,
+      equipment_level: mode.equipment_level,
+      schedule_days: mode.schedule_days,
+      injuries: profile?.injuries ?? [],
+    });
+    const meals = generateMealPlan({
+      target_calories: mode.target_calories,
+      protein_g: mode.protein_g,
+      carbs_g: mode.carbs_g,
+      fat_g: mode.fat_g,
+      meal_count_per_day: mode.meal_count_per_day,
+      allergies: profile?.allergies ?? [],
+      dietary_restrictions: profile?.dietary_restrictions ?? [],
+    });
+    await replaceModeTemplates({ userId, modeId: mode.id, workouts, meals });
+
     return reply.status(201).send({ mode });
+  });
+
+  /**
+   * Re-generate tailored workout & meal templates for an existing plan mode.
+   */
+  app.post<{ Params: { id: string } }>('/api/modes/:id/generate-plan', async (request, reply) => {
+    const userId = request.authUser!.id;
+    const mode = await findPlanModeById(userId, request.params.id);
+    if (!mode) {
+      return reply.status(404).send({
+        error: 'Not Found',
+        message: 'Plan mode not found.',
+        statusCode: 404,
+      });
+    }
+
+    const profile = await getBaseProfile(userId);
+    const workouts = generateWorkoutPlan({
+      goal_type: mode.goal_type,
+      workout_days_per_week: mode.workout_days_per_week,
+      session_duration_min: mode.session_duration_min,
+      equipment_level: mode.equipment_level,
+      schedule_days: mode.schedule_days,
+      injuries: profile?.injuries ?? [],
+    });
+    const meals = generateMealPlan({
+      target_calories: mode.target_calories,
+      protein_g: mode.protein_g,
+      carbs_g: mode.carbs_g,
+      fat_g: mode.fat_g,
+      meal_count_per_day: mode.meal_count_per_day,
+      allergies: profile?.allergies ?? [],
+      dietary_restrictions: profile?.dietary_restrictions ?? [],
+    });
+
+    const summary = await replaceModeTemplates({ userId, modeId: mode.id, workouts, meals });
+    return reply.send({ mode_id: mode.id, ...summary });
   });
 
   app.get<{ Params: { id: string } }>('/api/modes/:id', async (request, reply) => {

@@ -5,8 +5,11 @@ import { requireAuth } from '../lib/auth.js';
 import { findPlanModeById } from '../repositories/planModeRepository.js';
 import { findUserById } from '../repositories/userRepository.js';
 import {
+  addExerciseToWorkout,
   createMealTemplate,
   createWorkoutTemplate,
+  deleteWorkoutExercise,
+  deleteWorkoutTemplate,
   listMealTemplates,
   listWorkoutTemplates,
   rescheduleWorkoutTemplate,
@@ -284,6 +287,70 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
         });
       }
       return reply.send({ exercise });
+    },
+  );
+
+  app.post<{ Params: { templateId: string } }>(
+    '/api/workouts/:templateId/exercises',
+    async (request, reply) => {
+      const schema = z.object({
+        exercise_name: z.string().min(1).max(120),
+        sets: z.number().int().min(1).max(20),
+        reps: z.string().min(1).max(40),
+        rest_sec: z.number().int().min(0).max(600).optional(),
+        rpe: z.number().min(1).max(10).nullable().optional(),
+      });
+      const parsed = schema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error: 'Bad Request',
+          message: 'Invalid exercise payload.',
+          statusCode: 400,
+        });
+      }
+      const exercise = await addExerciseToWorkout(
+        request.authUser!.id,
+        request.params.templateId,
+        parsed.data,
+      );
+      if (!exercise) {
+        return reply.status(404).send({
+          error: 'Not Found',
+          message: 'Workout template not found.',
+          statusCode: 404,
+        });
+      }
+      return reply.status(201).send({ exercise });
+    },
+  );
+
+  app.delete<{ Params: { exerciseId: string } }>(
+    '/api/exercises/:exerciseId',
+    async (request, reply) => {
+      const deleted = await deleteWorkoutExercise(request.authUser!.id, request.params.exerciseId);
+      if (!deleted) {
+        return reply.status(404).send({
+          error: 'Not Found',
+          message: 'Workout exercise not found.',
+          statusCode: 404,
+        });
+      }
+      return reply.status(204).send();
+    },
+  );
+
+  app.delete<{ Params: { templateId: string } }>(
+    '/api/workouts/:templateId',
+    async (request, reply) => {
+      const deleted = await deleteWorkoutTemplate(request.authUser!.id, request.params.templateId);
+      if (!deleted) {
+        return reply.status(404).send({
+          error: 'Not Found',
+          message: 'Workout template not found.',
+          statusCode: 404,
+        });
+      }
+      return reply.status(204).send();
     },
   );
 }

@@ -286,6 +286,11 @@ export default function DashboardPage() {
             />
           </div>
 
+          <div className="mt-3 text-[11px] text-slate-500">
+            ความแม่นยำโดยประมาณ: BMR ~80–85% · TDEE เริ่มต้น ~75–85% (ปรับแม่นขึ้นเป็น 90%+
+            เมื่อบันทึกน้ำหนัก 2–3 สัปดาห์)
+          </div>
+
           {/* Quick Rebalance */}
           <form onSubmit={handleRebalance} className="mt-6 border-t border-slate-100 pt-4">
             <p className="text-xs font-semibold text-slate-700">
@@ -361,7 +366,11 @@ export default function DashboardPage() {
             </ul>
           ) : (
             <div className="mt-4 rounded-xl bg-slate-50 p-4 text-xs text-slate-600">
-              วันนี้ไม่มีตารางฝึกในเทมเพลต สามารถเดินเบา ๆ ยืดเหยียด หรือพักฟื้นได้ครับ
+              วันนี้ไม่มีตารางฝึกในเทมเพลต สามารถไปที่หน้า{' '}
+              <Link href="/workouts" className="font-semibold text-emerald-700 underline">
+                ตารางซ้อม &amp; อาหาร
+              </Link>{' '}
+              เพื่อให้เทรนเนอร์ออกแบบตารางให้อัตโนมัติได้ครับ
             </div>
           )}
 

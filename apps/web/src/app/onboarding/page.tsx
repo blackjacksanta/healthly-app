@@ -221,18 +221,40 @@ export default function OnboardingPage() {
             </div>
           </div>
 
+          <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-900">
+            <p className="font-semibold">ความแม่นยำของการคำนวณโดยประมาณ</p>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <div className="rounded-lg bg-white/80 p-2.5">
+                <p className="text-[11px] text-slate-500">BMR (Mifflin-St Jeor)</p>
+                <p className="text-sm font-bold text-slate-900">~80–85%</p>
+              </div>
+              <div className="rounded-lg bg-white/80 p-2.5">
+                <p className="text-[11px] text-slate-500">TDEE เริ่มต้น</p>
+                <p className="text-sm font-bold text-slate-900">~75–85%</p>
+              </div>
+              <div className="rounded-lg bg-white/80 p-2.5">
+                <p className="text-[11px] text-slate-500">หลังปรับ 2–3 สัปดาห์</p>
+                <p className="text-sm font-bold text-emerald-700">90%+</p>
+              </div>
+            </div>
+            <p className="mt-2 leading-relaxed text-sky-800">
+              ค่า BMR คลาดเคลื่อนไม่เกิน ±10% ในคนส่วนใหญ่ ส่วน TDEE จะแม่นยำขึ้นเรื่อย ๆ
+              เมื่อบันทึกน้ำหนักเช้าต่อเนื่องผ่านระบบ Weekly Adaptive Review
+            </p>
+          </div>
+
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Link
-              href="/"
+              href="/workouts"
               className="flex-1 rounded-xl bg-emerald-600 px-5 py-3 text-center text-sm font-semibold text-white hover:bg-emerald-700"
             >
-              ไปที่แดชบอร์ด
+              ดูตารางซ้อม &amp; อาหารที่ออกแบบให้
             </Link>
             <Link
-              href="/modes"
+              href="/"
               className="flex-1 rounded-xl border border-slate-300 px-5 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              จัดการโหมดแผนการ
+              ไปที่แดชบอร์ด
             </Link>
           </div>
         </div>

@@ -11,6 +11,18 @@ import type {
   WeeklyReviewResult,
 } from '@healthy/shared-types';
 
+export {
+  CALCULATION_ACCURACY,
+  generateMealPlan,
+  generateWorkoutPlan,
+  type CalculationAccuracyInfo,
+  type GenerateMealInput,
+  type GenerateWorkoutInput,
+  type GeneratedExercise,
+  type GeneratedMealTemplate,
+  type GeneratedWorkoutTemplate,
+} from './planner.js';
+
 const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
   sedentary: 1.2,
   desk_walk: 1.28,

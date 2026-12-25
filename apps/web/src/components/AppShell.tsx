@@ -5,8 +5,9 @@ import { usePathname } from 'next/navigation';
 
 const NAV_ITEMS = [
   { href: '/', label: 'แดชบอร์ด' },
-  { href: '/onboarding', label: 'Onboarding' },
+  { href: '/workouts', label: 'ตารางซ้อม & อาหาร' },
   { href: '/modes', label: 'โหมดแผนการ' },
+  { href: '/onboarding', label: 'Onboarding' },
   { href: '/settings', label: 'ตั้งค่า & PDPA' },
 ];
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  CALCULATION_ACCURACY,
   calculateAge,
   calculateBMI,
   calculateBMR,
@@ -10,6 +11,8 @@ import {
   calculateTargetCalories,
   calculateWeeklyAdaptiveReview,
   classifyBmiAsian,
+  generateMealPlan,
+  generateWorkoutPlan,
   rebalanceRemainingMeals,
 } from './index.js';
 
@@ -273,5 +276,49 @@ describe('calculateWeeklyAdaptiveReview', () => {
 
     assert.equal(review.status, 'insufficient_data');
     assert.equal(review.calorie_adjustment, 0);
+  });
+});
+
+describe('trainer plan generators', () => {
+  it('exposes calculation accuracy metadata', () => {
+    assert.equal(CALCULATION_ACCURACY.bmr_accuracy_pct, '80–85%');
+    assert.equal(CALCULATION_ACCURACY.tdee_accuracy_pct, '75–85%');
+    assert.equal(CALCULATION_ACCURACY.adaptive_accuracy_pct, '90%+');
+  });
+
+  it('generates injury-safe workout split matching requested days and equipment', () => {
+    const plan = generateWorkoutPlan({
+      goal_type: 'cut',
+      workout_days_per_week: 4,
+      session_duration_min: 50,
+      equipment_level: 'dumbbell_home',
+      injuries: ['ปวดเข่าขวา'],
+    });
+    assert.equal(plan.length, 4);
+    assert.ok(plan.every((day) => day.exercises.length > 0));
+    // Knee injury should avoid squat/lunge in leg pool
+    const lowerExercises = plan
+      .filter((d) => d.split_name.includes('Lower'))
+      .flatMap((d) => d.exercises.map((e) => e.exercise_name));
+    assert.ok(lowerExercises.every((name) => !name.toLowerCase().includes('squat')));
+  });
+
+  it('generates balanced meal plan matching exact daily totals', () => {
+    const meals = generateMealPlan({
+      target_calories: 2000,
+      protein_g: 150,
+      carbs_g: 200,
+      fat_g: 60,
+      meal_count_per_day: 4,
+    });
+    assert.equal(meals.length, 4);
+    assert.equal(
+      meals.reduce((s, m) => s + m.target_kcal, 0),
+      2000,
+    );
+    assert.equal(
+      meals.reduce((s, m) => s + m.protein_g, 0),
+      150,
+    );
   });
 });
