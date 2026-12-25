@@ -265,16 +265,43 @@ export default function OnboardingPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-          ขั้นตอน {step} / 5
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">{STEP_TITLES[step - 1]}</h1>
-        <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-          <div
-            className="h-full rounded-full bg-emerald-600 transition-all duration-300"
-            style={{ width: `${(step / 5) * 100}%` }}
-          />
+        {/* Visual Step Indicator */}
+        <div className="flex items-center justify-between">
+          {STEP_TITLES.map((title, idx) => {
+            const num = idx + 1;
+            const done = step > num;
+            const current = step === num;
+            return (
+              <div key={title} className="flex flex-1 items-center">
+                <div className="flex flex-col items-center gap-1">
+                  <span
+                    className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition ${
+                      done
+                        ? 'bg-emerald-600 text-white'
+                        : current
+                          ? 'bg-emerald-600 text-white ring-4 ring-emerald-100'
+                          : 'bg-slate-200 text-slate-500'
+                    }`}
+                  >
+                    {done ? '✓' : num}
+                  </span>
+                </div>
+                {idx < STEP_TITLES.length - 1 && (
+                  <div
+                    className={`mx-1 h-1 flex-1 rounded-full transition ${
+                      done ? 'bg-emerald-500' : 'bg-slate-200'
+                    }`}
+                  />
+                )}
+              </div>
+            );
+          })}
         </div>
+
+        <p className="mt-4 text-xs font-bold uppercase tracking-wide text-emerald-700">
+          ขั้นตอน {step} จาก 5
+        </p>
+        <h1 className="mt-0.5 text-2xl font-bold text-slate-900">{STEP_TITLES[step - 1]}</h1>
       </div>
 
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">

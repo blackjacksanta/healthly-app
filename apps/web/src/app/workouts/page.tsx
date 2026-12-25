@@ -171,15 +171,15 @@ export default function WorkoutsPage() {
   return (
     <div className="space-y-6">
       {/* Trainer Header */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <section className="flex flex-col gap-4 rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 p-6 text-white shadow-lg shadow-emerald-900/10 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-            Online Trainer Designer
-          </p>
-          <h1 className="mt-0.5 text-2xl font-bold text-slate-900">
+          <span className="inline-flex rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-semibold backdrop-blur">
+            ✨ Online Trainer Designer
+          </span>
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight">
             ตารางซ้อม &amp; อาหาร ({activeMode.name})
           </h1>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-emerald-50">
             {activeMode.goal_type.toUpperCase()} · {activeMode.workout_days_per_week} วัน/สัปดาห์ ·{' '}
             {activeMode.session_duration_min} นาที ·{' '}
             {EQUIPMENT_LABEL_MAP[activeMode.equipment_level] ?? activeMode.equipment_level} ·{' '}
@@ -191,7 +191,7 @@ export default function WorkoutsPage() {
           type="button"
           disabled={generating}
           onClick={handleGeneratePlan}
-          className="shrink-0 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+          className="shrink-0 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-emerald-700 shadow-sm transition hover:scale-[1.02] hover:bg-emerald-50 disabled:opacity-60"
         >
           {generating ? 'กำลังออกแบบแผน...' : '✨ ออกแบบตารางซ้อม & อาหารใหม่'}
         </button>
