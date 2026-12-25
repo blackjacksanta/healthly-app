@@ -1,7 +1,7 @@
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- 1. บัญชีผู้ใช้หลัก
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   email TEXT UNIQUE,
   name TEXT,
@@ -14,7 +14,7 @@ CREATE TABLE users (
 );
 
 -- 2. บัญชี SSO (รองรับทั้ง Google และ Sign in with Apple)
-CREATE TABLE accounts (
+CREATE TABLE IF NOT EXISTS accounts (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   provider TEXT NOT NULL CHECK (provider IN ('google', 'apple')),
   provider_account_id TEXT NOT NULL,
@@ -23,7 +23,7 @@ CREATE TABLE accounts (
 );
 
 -- 3. Refresh Tokens (สำหรับ Mobile iOS & Web Session)
-CREATE TABLE refresh_tokens (
+CREATE TABLE IF NOT EXISTS refresh_tokens (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
@@ -34,7 +34,7 @@ CREATE TABLE refresh_tokens (
 );
 
 -- 4. บันทึกความยินยอม PDPA (Audit Log)
-CREATE TABLE user_consents (
+CREATE TABLE IF NOT EXISTS user_consents (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   policy_version TEXT NOT NULL,
@@ -45,7 +45,7 @@ CREATE TABLE user_consents (
 );
 
 -- 5. ข้อมูลร่างกายพื้นฐาน (ใช้ร่วมกันทุก Mode)
-CREATE TABLE user_base_profiles (
+CREATE TABLE IF NOT EXISTS user_base_profiles (
   user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   birth_date DATE NOT NULL,
   biological_sex TEXT NOT NULL CHECK (biological_sex IN ('male', 'female')),
@@ -59,7 +59,7 @@ CREATE TABLE user_base_profiles (
 );
 
 -- 6. โหมดแผนการ (Multiple Modes)
-CREATE TABLE plan_modes (
+CREATE TABLE IF NOT EXISTS plan_modes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -77,19 +77,26 @@ CREATE TABLE plan_modes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-ALTER TABLE users
-  ADD CONSTRAINT fk_users_active_mode
-  FOREIGN KEY (active_mode_id) REFERENCES plan_modes(id) ON DELETE SET NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'fk_users_active_mode'
+  ) THEN
+    ALTER TABLE users
+      ADD CONSTRAINT fk_users_active_mode
+      FOREIGN KEY (active_mode_id) REFERENCES plan_modes(id) ON DELETE SET NULL;
+  END IF;
+END $$;
 
 -- 7. เทมเพลตตารางออกกำลังกายและมื้ออาหารของแต่ละ Mode
-CREATE TABLE workout_templates (
+CREATE TABLE IF NOT EXISTS workout_templates (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   mode_id UUID NOT NULL REFERENCES plan_modes(id) ON DELETE CASCADE,
   day_of_week INT NOT NULL CHECK (day_of_week BETWEEN 1 AND 7),
   split_name TEXT NOT NULL
 );
 
-CREATE TABLE workout_exercises (
+CREATE TABLE IF NOT EXISTS workout_exercises (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   template_id UUID NOT NULL REFERENCES workout_templates(id) ON DELETE CASCADE,
   exercise_name TEXT NOT NULL,
@@ -100,7 +107,7 @@ CREATE TABLE workout_exercises (
   sort_order INT NOT NULL DEFAULT 0
 );
 
-CREATE TABLE meal_templates (
+CREATE TABLE IF NOT EXISTS meal_templates (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   mode_id UUID NOT NULL REFERENCES plan_modes(id) ON DELETE CASCADE,
   meal_order INT NOT NULL,
@@ -112,7 +119,7 @@ CREATE TABLE meal_templates (
 );
 
 -- 8. ประวัติการทำจริง (เชื่อมต่อเนื่องทุก Mode)
-CREATE TABLE daily_logs (
+CREATE TABLE IF NOT EXISTS daily_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   mode_id UUID REFERENCES plan_modes(id) ON DELETE SET NULL,
@@ -128,6 +135,6 @@ CREATE TABLE daily_logs (
   UNIQUE (user_id, log_date)
 );
 
-CREATE INDEX idx_daily_logs_user_date ON daily_logs (user_id, log_date DESC);
-CREATE INDEX idx_plan_modes_user ON plan_modes (user_id);
-CREATE INDEX idx_refresh_tokens_user ON refresh_tokens (user_id);
+CREATE INDEX IF NOT EXISTS idx_daily_logs_user_date ON daily_logs (user_id, log_date DESC);
+CREATE INDEX IF NOT EXISTS idx_plan_modes_user ON plan_modes (user_id);
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON refresh_tokens (user_id);

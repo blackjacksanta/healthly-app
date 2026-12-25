@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import Fastify from 'fastify';
 import { config } from './config.js';
 import { closePool } from './lib/db.js';
+import { runMigrations } from './lib/migrate.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { logRoutes } from './routes/logs.js';
@@ -12,11 +13,14 @@ import { userRoutes } from './routes/user.js';
 
 async function bootstrap() {
   const app = Fastify({
-    logger: !config.isProduction
-      ? { level: 'info' }
-      : { level: 'warn' },
+    logger: { level: config.isProduction ? 'info' : 'debug' },
     trustProxy: true,
   });
+
+  // Automatically apply pending SQL migrations before accepting traffic
+  if (process.env.AUTO_MIGRATE !== 'false') {
+    await runMigrations();
+  }
 
   await app.register(cors, {
     origin: config.corsOrigins,

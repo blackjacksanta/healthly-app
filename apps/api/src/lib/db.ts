@@ -49,7 +49,9 @@ export async function pingDatabase(): Promise<boolean> {
   try {
     const res = await query<{ ok: number }>('SELECT 1 AS ok');
     return res.rows[0]?.ok === 1;
-  } catch {
+  } catch (err) {
+    const pgErr = err as { code?: string; message?: string };
+    console.error('[db] Healthcheck ping failed:', pgErr.code ?? 'UNKNOWN', pgErr.message ?? err);
     return false;
   }
 }
