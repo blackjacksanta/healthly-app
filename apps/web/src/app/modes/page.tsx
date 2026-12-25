@@ -1,0 +1,378 @@
+'use client';
+
+import type { EquipmentLevel, GoalType, PlanMode } from '@healthy/shared-types';
+import { useEffect, useState } from 'react';
+import { webApi } from '@/lib/api';
+
+const EMPTY_FORM = {
+  name: '',
+  goal_type: 'cut' as GoalType,
+  target_calories: '',
+  workout_days_per_week: '4',
+  session_duration_min: '45',
+  equipment_level: 'full_gym' as EquipmentLevel,
+  meal_count_per_day: '3',
+  is_pinned: false,
+};
+
+export default function ModesPage() {
+  const [modes, setModes] = useState<PlanMode[]>([]);
+  const [activeModeId, setActiveModeId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+
+  async function loadModes() {
+    setLoading(true);
+    setError(null);
+    try {
+      const [meRes, modesRes] = await Promise.all([webApi.getMe(), webApi.listModes()]);
+      setActiveModeId(meRes.user.active_mode_id);
+      setModes(modesRes.modes);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'กรุณาเริ่มต้นใช้งานผ่านหน้า Onboarding ก่อนจัดการโหมด',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadModes();
+  }, []);
+
+  function openCreate() {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setShowForm(true);
+  }
+
+  function openEdit(mode: PlanMode) {
+    setEditingId(mode.id);
+    setForm({
+      name: mode.name,
+      goal_type: mode.goal_type,
+      target_calories: String(mode.target_calories),
+      workout_days_per_week: String(mode.workout_days_per_week),
+      session_duration_min: String(mode.session_duration_min),
+      equipment_level: mode.equipment_level,
+      meal_count_per_day: String(mode.meal_count_per_day),
+      is_pinned: mode.is_pinned,
+    });
+    setShowForm(true);
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const targetCalories = form.target_calories ? Number(form.target_calories) : undefined;
+      if (editingId) {
+        await webApi.updateMode(editingId, {
+          name: form.name.trim(),
+          goal_type: form.goal_type,
+          target_calories: targetCalories,
+          workout_days_per_week: Number(form.workout_days_per_week),
+          session_duration_min: Number(form.session_duration_min),
+          equipment_level: form.equipment_level,
+          meal_count_per_day: Number(form.meal_count_per_day),
+          is_pinned: form.is_pinned,
+        });
+        setNotice(`อัปเดตโหมด "${form.name}" เรียบร้อยแล้ว`);
+      } else {
+        await webApi.createMode({
+          name: form.name.trim() || 'New Mode',
+          goal_type: form.goal_type,
+          target_calories: targetCalories,
+          workout_days_per_week: Number(form.workout_days_per_week),
+          session_duration_min: Number(form.session_duration_min),
+          equipment_level: form.equipment_level,
+          meal_count_per_day: Number(form.meal_count_per_day),
+          is_pinned: form.is_pinned,
+        });
+        setNotice(`สร้างโหมด "${form.name}" เรียบร้อยแล้ว`);
+      }
+      setShowForm(false);
+      await loadModes();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'บันทึกโหมดไม่สำเร็จ');
+    }
+  }
+
+  async function handleDuplicate(mode: PlanMode) {
+    await webApi.duplicateMode(mode.id, `${mode.name} (Copy)`);
+    setNotice(`คัดลอกโหมด "${mode.name}" แล้ว`);
+    await loadModes();
+  }
+
+  async function handlePin(mode: PlanMode) {
+    await webApi.pinMode(mode.id, !mode.is_pinned);
+    await loadModes();
+  }
+
+  async function handleActivate(mode: PlanMode) {
+    await webApi.activateMode(mode.id);
+    setActiveModeId(mode.id);
+    setNotice(`เปิดใช้งานโหมด "${mode.name}" แล้ว`);
+  }
+
+  async function handleDelete(mode: PlanMode) {
+    await webApi.deleteMode(mode.id);
+    setNotice(`ลบโหมด "${mode.name}" แล้ว`);
+    await loadModes();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">จัดการโหมดแผนการ</h1>
+          <p className="text-sm text-slate-600">
+            สร้าง ปรับแต่ง คัดลอก (Duplicate) และปักหมุดโหมด เช่น Standard Gym, Busy Week, Travel
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openCreate}
+          className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+        >
+          + สร้างโหมดใหม่
+        </button>
+      </div>
+
+      {notice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
+
+      {showForm && (
+        <form
+          onSubmit={handleSave}
+          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        >
+          <h2 className="text-lg font-bold text-slate-900">
+            {editingId ? 'แก้ไขโหมดแผนการ' : 'สร้างโหมดแผนการใหม่'}
+          </h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-medium text-slate-700">
+              ชื่อโหมด
+              <input
+                required
+                type="text"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder="เช่น Busy Week"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              เป้าหมาย
+              <select
+                value={form.goal_type}
+                onChange={(e) => setForm({ ...form, goal_type: e.target.value as GoalType })}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="cut">Cut (ลดไขมัน)</option>
+                <option value="maintain">Maintain (รักษาน้ำหนัก)</option>
+                <option value="recomp">Recomp (สร้างกล้าม+ลดไขมัน)</option>
+                <option value="bulk">Bulk (เพิ่มกล้ามเนื้อ)</option>
+              </select>
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              แคลอรีเป้าหมาย (เว้นว่างให้คำนวณอัตโนมัติ)
+              <input
+                type="number"
+                min={1000}
+                max={8000}
+                value={form.target_calories}
+                onChange={(e) => setForm({ ...form, target_calories: e.target.value })}
+                placeholder="คำนวณจาก Base Profile"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              อุปกรณ์
+              <select
+                value={form.equipment_level}
+                onChange={(e) =>
+                  setForm({ ...form, equipment_level: e.target.value as EquipmentLevel })
+                }
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="full_gym">ยิมเต็มรูปแบบ</option>
+                <option value="dumbbell_home">ดัมเบลที่บ้าน</option>
+                <option value="bodyweight">บอดี้เวท</option>
+              </select>
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              วันซ้อม / สัปดาห์
+              <input
+                type="number"
+                min={0}
+                max={7}
+                value={form.workout_days_per_week}
+                onChange={(e) => setForm({ ...form, workout_days_per_week: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              เวลาต่อครั้ง (นาที)
+              <input
+                type="number"
+                min={10}
+                max={240}
+                value={form.session_duration_min}
+                onChange={(e) => setForm({ ...form, session_duration_min: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              จำนวนมื้อต่อวัน
+              <input
+                type="number"
+                min={1}
+                max={8}
+                value={form.meal_count_per_day}
+                onChange={(e) => setForm({ ...form, meal_count_per_day: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="flex items-center gap-2 pt-6 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={form.is_pinned}
+                onChange={(e) => setForm({ ...form, is_pinned: e.target.checked })}
+                className="h-4 w-4 accent-emerald-600"
+              />
+              ปักหมุดไว้บน Dashboard
+            </label>
+          </div>
+
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+            >
+              บันทึก
+            </button>
+          </div>
+        </form>
+      )}
+
+      {loading ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="h-40 animate-pulse rounded-2xl bg-slate-200" />
+          <div className="h-40 animate-pulse rounded-2xl bg-slate-200" />
+        </div>
+      ) : modes.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+          ยังไม่มีโหมดแผนการ กด &ldquo;+ สร้างโหมดใหม่&rdquo; เพื่อเริ่มต้น
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {modes.map((mode) => {
+            const isActive = mode.id === activeModeId;
+            return (
+              <article
+                key={mode.id}
+                className={`rounded-2xl border bg-white p-5 shadow-sm transition ${
+                  isActive ? 'border-emerald-500 ring-2 ring-emerald-100' : 'border-slate-200'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-lg font-bold text-slate-900">{mode.name}</h3>
+                      {isActive && (
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                          กำลังใช้งาน
+                        </span>
+                      )}
+                      {mode.is_pinned && (
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                          📌 ปักหมุด
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {mode.goal_type.toUpperCase()} · {mode.workout_days_per_week} วัน/สัปดาห์ ·{' '}
+                      {mode.session_duration_min} นาที · {mode.equipment_level}
+                    </p>
+                  </div>
+                  <p className="text-right text-lg font-bold text-slate-900">
+                    {mode.target_calories}
+                    <span className="block text-[11px] font-normal text-slate-500">kcal/วัน</span>
+                  </p>
+                </div>
+
+                <p className="mt-3 text-xs text-slate-600">
+                  P: <strong>{mode.protein_g}g</strong> · C: <strong>{mode.carbs_g}g</strong> · F:{' '}
+                  <strong>{mode.fat_g}g</strong> · {mode.meal_count_per_day} มื้อ/วัน
+                </p>
+
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                  {!isActive && (
+                    <button
+                      type="button"
+                      onClick={() => handleActivate(mode)}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      ใช้โหมดนี้
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openEdit(mode)}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    แก้ไข
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicate(mode)}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Duplicate
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePin(mode)}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    {mode.is_pinned ? 'เลิกปักหมุด' : 'ปักหมุด'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(mode)}
+                    className="ml-auto rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                  >
+                    ลบ
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

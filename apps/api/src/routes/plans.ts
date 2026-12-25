@@ -1,0 +1,289 @@
+import { rebalanceRemainingMeals } from '@healthy/health-engine';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { requireAuth } from '../lib/auth.js';
+import { findPlanModeById } from '../repositories/planModeRepository.js';
+import { findUserById } from '../repositories/userRepository.js';
+import {
+  createMealTemplate,
+  createWorkoutTemplate,
+  listMealTemplates,
+  listWorkoutTemplates,
+  rescheduleWorkoutTemplate,
+  updateMealTemplate,
+  updateWorkoutExercise,
+} from '../repositories/templateRepository.js';
+
+const createMealSchema = z.object({
+  meal_order: z.number().int().min(1).max(10),
+  meal_name: z.string().min(1).max(120),
+  target_kcal: z.number().int().min(0).max(5000),
+  protein_g: z.number().int().min(0).max(400),
+  carbs_g: z.number().int().min(0).max(600),
+  fat_g: z.number().int().min(0).max(300),
+});
+
+const patchMealSchema = createMealSchema.omit({ meal_order: true }).partial();
+
+const rebalanceSchema = z.object({
+  mode_id: z.string().uuid().optional(),
+  consumed: z.object({
+    calories: z.number().min(0),
+    protein_g: z.number().min(0),
+    carbs_g: z.number().min(0),
+    fat_g: z.number().min(0),
+  }),
+  completed_meal_orders: z.array(z.number().int().min(1)).default([]),
+});
+
+const createWorkoutSchema = z.object({
+  day_of_week: z.number().int().min(1).max(7),
+  split_name: z.string().min(1).max(120),
+  exercises: z
+    .array(
+      z.object({
+        exercise_name: z.string().min(1).max(120),
+        sets: z.number().int().min(1).max(20),
+        reps: z.string().min(1).max(40),
+        rest_sec: z.number().int().min(0).max(600).optional(),
+        rpe: z.number().min(1).max(10).nullable().optional(),
+        sort_order: z.number().int().min(0).optional(),
+      }),
+    )
+    .optional(),
+});
+
+const rescheduleSchema = z.object({
+  day_of_week: z.number().int().min(1).max(7),
+});
+
+const patchExerciseSchema = z.object({
+  exercise_name: z.string().min(1).max(120).optional(),
+  sets: z.number().int().min(1).max(20).optional(),
+  reps: z.string().min(1).max(40).optional(),
+  rest_sec: z.number().int().min(0).max(600).optional(),
+  rpe: z.number().min(1).max(10).nullable().optional(),
+});
+
+export async function planRoutes(app: FastifyInstance): Promise<void> {
+  app.addHook('preHandler', requireAuth);
+
+  // --- Meals ---
+  app.get<{ Params: { id: string } }>('/api/modes/:id/meals', async (request, reply) => {
+    const meals = await listMealTemplates(request.authUser!.id, request.params.id);
+    return reply.send({ meals });
+  });
+
+  app.post<{ Params: { id: string } }>('/api/modes/:id/meals', async (request, reply) => {
+    const parsed = createMealSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'Invalid meal template payload.',
+        statusCode: 400,
+      });
+    }
+    const meal = await createMealTemplate(request.authUser!.id, request.params.id, parsed.data);
+    if (!meal) {
+      return reply.status(404).send({
+        error: 'Not Found',
+        message: 'Plan mode not found.',
+        statusCode: 404,
+      });
+    }
+    return reply.status(201).send({ meal });
+  });
+
+  app.patch<{ Params: { mealId: string } }>('/api/meals/:mealId', async (request, reply) => {
+    const parsed = patchMealSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'Invalid meal swap/update payload.',
+        statusCode: 400,
+      });
+    }
+    const meal = await updateMealTemplate(request.authUser!.id, request.params.mealId, parsed.data);
+    if (!meal) {
+      return reply.status(404).send({
+        error: 'Not Found',
+        message: 'Meal template not found.',
+        statusCode: 404,
+      });
+    }
+    return reply.send({ meal });
+  });
+
+  app.post<{ Params: { id: string } }>('/api/modes/:id/meals/rebalance', async (request, reply) => {
+    const parsed = rebalanceSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'Invalid rebalance payload.',
+        statusCode: 400,
+      });
+    }
+
+    const userId = request.authUser!.id;
+    const mode = await findPlanModeById(userId, request.params.id);
+    if (!mode) {
+      return reply.status(404).send({
+        error: 'Not Found',
+        message: 'Plan mode not found.',
+        statusCode: 404,
+      });
+    }
+
+    const meals = await listMealTemplates(userId, mode.id);
+    const completedSet = new Set(parsed.data.completed_meal_orders);
+    const remainingMeals = meals.filter((m) => !completedSet.has(m.meal_order));
+
+    const result = rebalanceRemainingMeals({
+      daily_target: {
+        calories: mode.target_calories,
+        protein_g: mode.protein_g,
+        carbs_g: mode.carbs_g,
+        fat_g: mode.fat_g,
+      },
+      consumed: parsed.data.consumed,
+      remaining_meals: remainingMeals,
+    });
+
+    return reply.send(result);
+  });
+
+  /**
+   * Convenience endpoint to rebalance remaining meals for the user's active mode (or specified mode_id).
+   */
+  app.post('/api/logs/meal/rebalance', async (request, reply) => {
+    const parsed = rebalanceSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'Invalid rebalance payload.',
+        statusCode: 400,
+      });
+    }
+
+    const userId = request.authUser!.id;
+    let modeId = parsed.data.mode_id;
+    if (!modeId) {
+      const user = await findUserById(userId);
+      modeId = user?.active_mode_id ?? undefined;
+    }
+
+    if (!modeId) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'Provide mode_id or activate a plan mode first.',
+        statusCode: 400,
+      });
+    }
+
+    const mode = await findPlanModeById(userId, modeId);
+    if (!mode) {
+      return reply.status(404).send({
+        error: 'Not Found',
+        message: 'Plan mode not found.',
+        statusCode: 404,
+      });
+    }
+
+    const meals = await listMealTemplates(userId, mode.id);
+    const completedSet = new Set(parsed.data.completed_meal_orders);
+    const remainingMeals = meals.filter((m) => !completedSet.has(m.meal_order));
+
+    const result = rebalanceRemainingMeals({
+      daily_target: {
+        calories: mode.target_calories,
+        protein_g: mode.protein_g,
+        carbs_g: mode.carbs_g,
+        fat_g: mode.fat_g,
+      },
+      consumed: parsed.data.consumed,
+      remaining_meals: remainingMeals,
+    });
+
+    return reply.send({ mode_id: mode.id, ...result });
+  });
+
+  // --- Workouts ---
+  app.get<{ Params: { id: string } }>('/api/modes/:id/workouts', async (request, reply) => {
+    const workouts = await listWorkoutTemplates(request.authUser!.id, request.params.id);
+    return reply.send({ workouts });
+  });
+
+  app.post<{ Params: { id: string } }>('/api/modes/:id/workouts', async (request, reply) => {
+    const parsed = createWorkoutSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'Invalid workout template payload.',
+        statusCode: 400,
+      });
+    }
+    const workout = await createWorkoutTemplate(request.authUser!.id, request.params.id, parsed.data);
+    if (!workout) {
+      return reply.status(404).send({
+        error: 'Not Found',
+        message: 'Plan mode not found.',
+        statusCode: 404,
+      });
+    }
+    return reply.status(201).send({ workout });
+  });
+
+  app.patch<{ Params: { templateId: string } }>(
+    '/api/workouts/:templateId/reschedule',
+    async (request, reply) => {
+      const parsed = rescheduleSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error: 'Bad Request',
+          message: 'day_of_week (1..7) is required.',
+          statusCode: 400,
+        });
+      }
+      const workout = await rescheduleWorkoutTemplate(
+        request.authUser!.id,
+        request.params.templateId,
+        parsed.data.day_of_week,
+      );
+      if (!workout) {
+        return reply.status(404).send({
+          error: 'Not Found',
+          message: 'Workout template not found.',
+          statusCode: 404,
+        });
+      }
+      return reply.send({ workout });
+    },
+  );
+
+  app.patch<{ Params: { exerciseId: string } }>(
+    '/api/exercises/:exerciseId',
+    async (request, reply) => {
+      const parsed = patchExerciseSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error: 'Bad Request',
+          message: 'Invalid exercise update payload.',
+          statusCode: 400,
+        });
+      }
+      const exercise = await updateWorkoutExercise(
+        request.authUser!.id,
+        request.params.exerciseId,
+        parsed.data,
+      );
+      if (!exercise) {
+        return reply.status(404).send({
+          error: 'Not Found',
+          message: 'Workout exercise not found.',
+          statusCode: 404,
+        });
+      }
+      return reply.send({ exercise });
+    },
+  );
+}

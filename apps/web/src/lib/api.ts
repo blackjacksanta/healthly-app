@@ -1,0 +1,189 @@
+import type {
+  AuthTokenResponse,
+  ConsentType,
+  CreatePlanModeRequest,
+  DailyLog,
+  GoalType,
+  HealthMetrics,
+  MealRebalanceResult,
+  MealTemplate,
+  PlanMode,
+  UpdatePlanModeRequest,
+  UpsertBaseProfileRequest,
+  UpsertDailyLogRequest,
+  UserBaseProfile,
+  UserConsent,
+  UserExportPayload,
+  UserSummary,
+  WeeklyReviewResult,
+  WorkoutTemplate,
+} from '@healthy/shared-types';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+
+export interface DashboardResponse {
+  user: UserSummary;
+  profile: UserBaseProfile | null;
+  metrics: HealthMetrics | null;
+  active_mode: PlanMode | null;
+  pinned_modes: PlanMode[];
+  today: {
+    date: string;
+    day_of_week: number;
+    log: DailyLog | null;
+    meals: MealTemplate[];
+    workout: WorkoutTemplate | null;
+  };
+  recent_logs: DailyLog[];
+  weekly_review: WeeklyReviewResult | null;
+}
+
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...init.headers,
+    },
+  });
+
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({ message: res.statusText }));
+    const error = new Error(errBody.message ?? `API request failed (${res.status})`) as Error & {
+      status?: number;
+    };
+    error.status = res.status;
+    throw error;
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  return res.json() as Promise<T>;
+}
+
+export const webApi = {
+  // Health
+  health: () => apiFetch<{ status: string; database: string }>('/api/health'),
+
+  // Auth
+  startGuestSession: () => apiFetch<AuthTokenResponse>('/api/auth/guest', { method: 'POST' }),
+  signInWithSso: (payload: { provider: 'google' | 'apple'; id_token: string; name?: string }) =>
+    apiFetch<AuthTokenResponse>('/api/auth/sso', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getMe: () => apiFetch<{ user: UserSummary }>('/api/auth/me'),
+  logout: () => apiFetch<void>('/api/auth/logout', { method: 'POST' }),
+
+  // Base Profile & Metrics
+  getBaseProfile: () => apiFetch<{ profile: UserBaseProfile }>('/api/profile/base'),
+  updateBaseProfile: (payload: UpsertBaseProfileRequest) =>
+    apiFetch<{ profile: UserBaseProfile }>('/api/profile/base', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  getMetrics: (goalType: GoalType = 'maintain') =>
+    apiFetch<{ metrics: HealthMetrics }>(`/api/user/metrics?goal_type=${encodeURIComponent(goalType)}`),
+
+  // Plan Modes
+  listModes: () => apiFetch<{ modes: PlanMode[] }>('/api/modes'),
+  createMode: (payload: CreatePlanModeRequest) =>
+    apiFetch<{ mode: PlanMode }>('/api/modes', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateMode: (id: string, payload: UpdatePlanModeRequest) =>
+    apiFetch<{ mode: PlanMode }>(`/api/modes/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteMode: (id: string) =>
+    apiFetch<void>(`/api/modes/${id}`, { method: 'DELETE' }),
+  duplicateMode: (id: string, name?: string) =>
+    apiFetch<{ mode: PlanMode }>(`/api/modes/${id}/duplicate`, {
+      method: 'POST',
+      body: JSON.stringify(name ? { name } : {}),
+    }),
+  pinMode: (id: string, is_pinned: boolean) =>
+    apiFetch<{ mode: PlanMode }>(`/api/modes/${id}/pin`, {
+      method: 'POST',
+      body: JSON.stringify({ is_pinned }),
+    }),
+  activateMode: (id: string) =>
+    apiFetch<{ active_mode_id: string }>(`/api/modes/${id}/activate`, { method: 'POST' }),
+
+  // Dashboard & Daily Logs
+  getDashboard: () => apiFetch<DashboardResponse>('/api/dashboard'),
+  upsertDailyLog: (date: string, payload: UpsertDailyLogRequest) =>
+    apiFetch<{ log: DailyLog }>(`/api/logs/${date}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  rebalanceMeals: (payload: {
+    mode_id?: string;
+    consumed: { calories: number; protein_g: number; carbs_g: number; fat_g: number };
+    completed_meal_orders: number[];
+  }) =>
+    apiFetch<MealRebalanceResult & { mode_id: string }>('/api/logs/meal/rebalance', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // PDPA & Account
+  listConsents: () => apiFetch<{ consents: UserConsent[] }>('/api/consent'),
+  recordConsent: (payload: {
+    policy_version: string;
+    consent_type: ConsentType;
+    is_accepted: boolean;
+  }) =>
+    apiFetch<{ consent: UserConsent }>('/api/consent', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  exportUserData: () => apiFetch<UserExportPayload>('/api/user/export'),
+  deleteAccount: () =>
+    apiFetch<{ deleted: boolean; deleted_at: string }>('/api/user/account', { method: 'DELETE' }),
+};
+
+export function exportPayloadToCsv(payload: UserExportPayload): string {
+  const rows: string[][] = [
+    [
+      'log_date',
+      'mode_id',
+      'morning_weight_kg',
+      'sleep_hours',
+      'energy_level',
+      'actual_calories',
+      'actual_protein_g',
+      'actual_carbs_g',
+      'actual_fat_g',
+      'workout_completed',
+    ],
+  ];
+
+  for (const log of payload.daily_logs) {
+    rows.push([
+      log.log_date,
+      log.mode_id ?? '',
+      log.morning_weight_kg?.toString() ?? '',
+      log.sleep_hours?.toString() ?? '',
+      log.energy_level?.toString() ?? '',
+      log.actual_calories?.toString() ?? '',
+      log.actual_protein_g?.toString() ?? '',
+      log.actual_carbs_g?.toString() ?? '',
+      log.actual_fat_g?.toString() ?? '',
+      log.workout_completed ? 'true' : 'false',
+    ]);
+  }
+
+  return rows
+    .map((row) =>
+      row
+        .map((cell) => `"${cell.replaceAll('"', '""')}"`)
+        .join(','),
+    )
+    .join('\n');
+}

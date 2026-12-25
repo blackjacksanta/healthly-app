@@ -1,0 +1,79 @@
+services:
+  healthy-db:
+    image: postgres:16-alpine
+    container_name: healthy-db-local
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: local_dev_password
+      POSTGRES_DB: healthy_app
+    # Exposed on localhost ONLY for local debugging; NEVER expose 5432 in production/Dokploy.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - healthy_pg_data:/var/lib/postgresql/data
+      - ./apps/api/sql/001_init_schema.sql:/docker-entrypoint-initdb.d/001_init_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d healthy_app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - healthy-net
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: healthy-api-local
+    restart: unless-stopped
+    depends_on:
+      healthy-db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      ALLOW_INSECURE_DEV_COOKIES: "true"
+      API_PORT: "4000"
+      DATABASE_URL: postgresql://postgres:local_dev_password@healthy-db:5432/healthy_app
+      JWT_ACCESS_SECRET: local_dev_access_secret_change_me_at_least_32_chars
+      JWT_REFRESH_SECRET: local_dev_refresh_secret_change_me_at_least_32_chars
+      CORS_ORIGINS: http://localhost:3000
+      GOOGLE_CLIENT_ID_WEB: ${GOOGLE_CLIENT_ID_WEB:-}
+      GOOGLE_CLIENT_ID_IOS: ${GOOGLE_CLIENT_ID_IOS:-}
+      APPLE_BUNDLE_ID: ${APPLE_BUNDLE_ID:-com.yourdomain.healthyapp}
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - healthy-net
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+    container_name: healthy-web-local
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    networks:
+      - healthy-net
+
+volumes:
+  healthy_pg_data:
+
+networks:
+  healthy-net:
+    driver: bridge

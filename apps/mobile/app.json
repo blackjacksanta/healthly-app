@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Healthy APP",
+    "slug": "healthy-app",
+    "version": "0.1.0",
+    "scheme": "healthyapp",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.yourdomain.healthyapp",
+      "buildNumber": "1",
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Healthy APP uses the camera to scan food labels and meals for quick nutrition logging.",
+        "NSPhotoLibraryUsageDescription": "Healthy APP accesses your photo library so you can attach meal photos to your food log.",
+        "NSHealthShareUsageDescription": "Healthy APP reads your weight and workout data from Apple Health to keep your progress and TDEE up to date.",
+        "NSHealthUpdateUsageDescription": "Healthy APP saves completed workouts and morning weigh-ins to Apple Health."
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

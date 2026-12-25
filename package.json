@@ -1,0 +1,28 @@
+{
+  "name": "healthy-app",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.4",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev:api": "npm --workspace @healthy/api run dev",
+    "dev:web": "npm --workspace @healthy/web run dev",
+    "dev:mobile": "npm --workspace @healthy/mobile run start",
+    "build": "npm --workspace @healthy/shared-types run build && npm --workspace @healthy/health-engine run build && npm --workspace @healthy/api run build && npm --workspace @healthy/web run build",
+    "build:packages": "npm --workspace @healthy/shared-types run build && npm --workspace @healthy/health-engine run build",
+    "build:api": "npm --workspace @healthy/api run build",
+    "build:web": "npm --workspace @healthy/web run build",
+    "test": "npm --workspace @healthy/health-engine run test",
+    "typecheck": "npm --workspace @healthy/shared-types run typecheck && npm --workspace @healthy/health-engine run typecheck && npm --workspace @healthy/api run typecheck && npm --workspace @healthy/web run typecheck && npm --workspace @healthy/mobile run typecheck",
+    "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules apps/*/dist packages/*/dist apps/web/.next"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}
