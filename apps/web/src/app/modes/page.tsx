@@ -3,6 +3,7 @@
 import type { EquipmentLevel, GoalType, PlanMode } from '@healthy/shared-types';
 import { useEffect, useState } from 'react';
 import { webApi } from '@/lib/api';
+import { EQUIPMENT_LABEL_MAP, EQUIPMENT_OPTIONS } from '@/lib/options';
 
 const EMPTY_FORM = {
   name: '',
@@ -211,9 +212,11 @@ export default function ModesPage() {
                 }
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               >
-                <option value="full_gym">ยิมเต็มรูปแบบ</option>
-                <option value="dumbbell_home">ดัมเบลที่บ้าน</option>
-                <option value="bodyweight">บอดี้เวท</option>
+                {EQUIPMENT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="block text-sm font-medium text-slate-700">
@@ -315,7 +318,7 @@ export default function ModesPage() {
                     </div>
                     <p className="mt-1 text-xs text-slate-500">
                       {mode.goal_type.toUpperCase()} · {mode.workout_days_per_week} วัน/สัปดาห์ ·{' '}
-                      {mode.session_duration_min} นาที · {mode.equipment_level}
+                      {mode.session_duration_min} นาที · {EQUIPMENT_LABEL_MAP[mode.equipment_level] ?? mode.equipment_level}
                     </p>
                   </div>
                   <p className="text-right text-lg font-bold text-slate-900">

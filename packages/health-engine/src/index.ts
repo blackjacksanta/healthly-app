@@ -13,9 +13,11 @@ import type {
 
 const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
   sedentary: 1.2,
+  desk_walk: 1.28,
   light: 1.375,
   moderate: 1.55,
   active: 1.725,
+  very_active: 1.9,
 };
 
 const GOAL_CALORIE_MULTIPLIERS: Record<GoalType, number> = {

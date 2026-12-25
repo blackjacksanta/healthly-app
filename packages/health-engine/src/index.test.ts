@@ -45,9 +45,11 @@ describe('health-engine core calculations', () => {
   it('calculates TDEE across all activity levels', () => {
     const bmr = 1649;
     assert.equal(calculateTDEE(bmr, 'sedentary'), 1979);
+    assert.equal(calculateTDEE(bmr, 'desk_walk'), 2111);
     assert.equal(calculateTDEE(bmr, 'light'), 2267);
     assert.equal(calculateTDEE(bmr, 'moderate'), 2556);
     assert.equal(calculateTDEE(bmr, 'active'), 2845);
+    assert.equal(calculateTDEE(bmr, 'very_active'), 3133);
   });
 
   it('calculates target calories with goal multipliers and safety floors', () => {

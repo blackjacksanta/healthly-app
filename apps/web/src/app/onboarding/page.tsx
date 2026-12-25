@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { LazyLoginBanner } from '@/components/LazyLoginBanner';
 import { webApi } from '@/lib/api';
+import { ACTIVITY_OPTIONS, EQUIPMENT_OPTIONS } from '@/lib/options';
 
 const BMI_LABEL: Record<HealthMetrics['bmi_category_asian'], string> = {
   underweight: 'น้ำหนักน้อยกว่าเกณฑ์',
@@ -26,13 +27,6 @@ const GOAL_OPTIONS: Array<{ value: GoalType; title: string; desc: string }> = [
   { value: 'maintain', title: 'รักษาน้ำหนัก (Maintain)', desc: 'กินและซ้อมสมดุลเพื่อคงสภาพร่างกาย' },
   { value: 'recomp', title: 'สร้างกล้ามเนื้อ+ลดไขมัน (Recomp)', desc: 'โปรตีนสูง แคลอรีใกล้ระดับรักษา' },
   { value: 'bulk', title: 'เพิ่มกล้ามเนื้อ (Bulk)', desc: 'เพิ่มแคลอรีเล็กน้อยเพื่อรองรับการฝึก' },
-];
-
-const ACTIVITY_OPTIONS: Array<{ value: ActivityLevel; title: string; desc: string }> = [
-  { value: 'sedentary', title: 'นั่งทำงานเป็นหลัก', desc: 'ออกกำลังกายน้อยมากหรือไม่ค่อยได้ออก' },
-  { value: 'light', title: 'ขยับตัวเล็กน้อย', desc: 'ออกกำลังกายเบา ๆ 1–3 วัน/สัปดาห์' },
-  { value: 'moderate', title: 'ปานกลาง', desc: 'ออกกำลังกายสม่ำเสมอ 3–5 วัน/สัปดาห์' },
-  { value: 'active', title: 'แอคทีฟมาก', desc: 'ฝึกหนัก 6–7 วัน/สัปดาห์ หรือใช้แรงเยอะ' },
 ];
 
 const STEP_TITLES = [
@@ -370,9 +364,11 @@ export default function OnboardingPage() {
                   onChange={(e) => setEquipment(e.target.value as EquipmentLevel)}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
                 >
-                  <option value="full_gym">ยิมเต็มรูปแบบ (Full Gym)</option>
-                  <option value="dumbbell_home">ดัมเบลที่บ้าน (Dumbbell Home)</option>
-                  <option value="bodyweight">บอดี้เวท (Bodyweight)</option>
+                  {EQUIPMENT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="block text-sm font-medium text-slate-700">

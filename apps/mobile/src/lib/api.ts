@@ -34,10 +34,11 @@ export interface MobileDashboardResponse {
 
 async function mobileFetch<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const token = await getAccessToken();
+  const hasBody = init.body !== undefined;
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },

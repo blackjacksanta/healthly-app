@@ -4,6 +4,7 @@ import type { ActivityLevel, BiologicalSex } from '@healthy/shared-types';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { exportPayloadToCsv, webApi } from '@/lib/api';
+import { ACTIVITY_OPTIONS } from '@/lib/options';
 
 function downloadFile(content: string, filename: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -190,10 +191,11 @@ export default function SettingsPage() {
                 onChange={(e) => setActivityBaseline(e.target.value as ActivityLevel)}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               >
-                <option value="sedentary">นั่งทำงานเป็นหลัก (Sedentary)</option>
-                <option value="light">ขยับตัวเล็กน้อย (Light)</option>
-                <option value="moderate">ปานกลาง (Moderate)</option>
-                <option value="active">แอคทีฟมาก (Active)</option>
+                {ACTIVITY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.title}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="block text-sm font-medium text-slate-700 sm:col-span-2">

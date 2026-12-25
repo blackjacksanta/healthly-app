@@ -1,7 +1,21 @@
 export type BiologicalSex = 'male' | 'female';
-export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active';
+export type ActivityLevel =
+  | 'sedentary'
+  | 'desk_walk'
+  | 'light'
+  | 'moderate'
+  | 'active'
+  | 'very_active';
 export type GoalType = 'cut' | 'bulk' | 'maintain' | 'recomp';
-export type EquipmentLevel = 'full_gym' | 'dumbbell_home' | 'bodyweight';
+export type EquipmentLevel =
+  | 'full_gym'
+  | 'commercial_basic'
+  | 'dumbbell_home'
+  | 'barbell_home'
+  | 'kettlebell'
+  | 'resistance_bands'
+  | 'cardio_only'
+  | 'bodyweight';
 export type AuthProvider = 'google' | 'apple';
 export type ConsentType = 'terms' | 'privacy_health_data' | 'analytics';
 export type BmiCategoryAsian =
