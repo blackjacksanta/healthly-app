@@ -199,7 +199,19 @@ export default function DashboardPage() {
 
   const activeMode = dashboard.active_mode;
   const targetKcal = activeMode?.target_calories ?? dashboard.metrics?.target_calories ?? 0;
+  const tdee = dashboard.metrics?.tdee ?? null;
   const consumed = dashboard.today.log?.actual_calories ?? 0;
+  const plannedBurn =
+    dashboard.today.workout?.exercises && dashboard.today.workout.exercises.length > 0
+      ? estimateWorkoutCalories(
+          dashboard.today.workout.exercises,
+          dashboard.profile?.current_weight_kg ?? null,
+        )
+      : 0;
+  const activeBurn = dashboard.today.log?.workout_completed ? plannedBurn : 0;
+  const netKcal = Math.max(0, consumed - activeBurn);
+  const diffVsTarget = consumed - targetKcal; // negative = under target, positive = over target
+  const diffVsTdee = tdee !== null ? netKcal - tdee : null; // negative = deficit, positive = surplus
   const actualP = dashboard.today.log?.actual_protein_g ?? 0;
   const actualC = dashboard.today.log?.actual_carbs_g ?? 0;
   const actualF = dashboard.today.log?.actual_fat_g ?? 0;
@@ -306,6 +318,57 @@ export default function DashboardPage() {
                 target={activeMode?.fat_g ?? 0}
                 barClass="bg-amber-600"
               />
+            </div>
+          </div>
+
+          {/* Calorie Diff Summary */}
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
+              <p className="text-[10px] font-medium text-zinc-500">กินไปแล้ว</p>
+              <p className="mt-0.5 text-sm font-semibold tabular-nums text-zinc-950">
+                {consumed.toLocaleString()} kcal
+              </p>
+            </div>
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
+              <p className="text-[10px] font-medium text-zinc-500">
+                {dashboard.today.log?.workout_completed ? 'เผาผลาญ (ทำแล้ว)' : 'เผาผลาญ (ตามแผน)'}
+              </p>
+              <p className="mt-0.5 text-sm font-semibold tabular-nums text-zinc-950">
+                {dashboard.today.log?.workout_completed ? `-${activeBurn}` : `~${plannedBurn}`} kcal
+              </p>
+            </div>
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
+              <p className="text-[10px] font-medium text-zinc-500">Diff vs เป้าหมาย</p>
+              <p
+                className={`mt-0.5 text-sm font-semibold tabular-nums ${
+                  diffVsTarget > 0
+                    ? 'text-red-700'
+                    : diffVsTarget < 0
+                      ? 'text-teal-800'
+                      : 'text-zinc-950'
+                }`}
+              >
+                {diffVsTarget > 0 ? '+' : ''}
+                {diffVsTarget.toLocaleString()} kcal
+              </p>
+            </div>
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
+              <p className="text-[10px] font-medium text-zinc-500">
+                {diffVsTdee !== null ? (diffVsTdee <= 0 ? 'ขาดดุล (vs TDEE)' : 'เกินดุล (vs TDEE)') : 'สุทธิ (Net)'}
+              </p>
+              <p
+                className={`mt-0.5 text-sm font-semibold tabular-nums ${
+                  diffVsTdee !== null
+                    ? diffVsTdee > 0
+                      ? 'text-amber-700'
+                      : 'text-teal-800'
+                    : 'text-zinc-950'
+                }`}
+              >
+                {diffVsTdee !== null
+                  ? `${diffVsTdee > 0 ? '+' : ''}${diffVsTdee.toLocaleString()} kcal`
+                  : `${netKcal.toLocaleString()} kcal`}
+              </p>
             </div>
           </div>
 

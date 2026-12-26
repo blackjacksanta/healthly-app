@@ -167,9 +167,36 @@ export default function NutritionPage() {
 
       {/* Meals List */}
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-zinc-950">
-          รายการมื้ออาหาร ({meals.length} มื้อ)
-        </h2>
+        {(() => {
+          const totalPlannedKcal = meals.reduce((sum, m) => sum + m.target_kcal, 0);
+          const mealDiff = totalPlannedKcal - activeMode.target_calories;
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-zinc-950">
+                รายการมื้ออาหาร ({meals.length} มื้อ)
+              </h2>
+              {meals.length > 0 && (
+                <div className="flex items-center gap-2 text-xs tabular-nums">
+                  <span className="text-zinc-500">
+                    รวมตามแผน <strong className="text-zinc-900">{totalPlannedKcal.toLocaleString()} kcal</strong>
+                  </span>
+                  <span
+                    className={`rounded-md px-2 py-0.5 font-semibold ${
+                      mealDiff > 0
+                        ? 'bg-red-50 text-red-700'
+                        : mealDiff < 0
+                          ? 'bg-amber-50 text-amber-800'
+                          : 'bg-teal-50 text-teal-800'
+                    }`}
+                  >
+                    Cal Diff: {mealDiff > 0 ? '+' : ''}
+                    {mealDiff.toLocaleString()} kcal
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {meals.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-500">
