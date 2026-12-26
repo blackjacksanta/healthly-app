@@ -1,6 +1,6 @@
 'use client';
 
-import type { MealRebalanceResult, MealTemplate, PlanMode } from '@healthy/shared-types';
+import type { DailyLog, MealRebalanceResult, MealTemplate, PlanMode } from '@healthy/shared-types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { FoodPickerModal } from '@/components/FoodPickerModal';
@@ -15,24 +15,78 @@ const SOURCE_BADGE: Record<FoodSearchItem['source'], { label: string; cls: strin
   custom: { label: 'กำหนดเอง', cls: 'bg-zinc-100 text-zinc-700' },
 };
 
+interface QuickAddItem {
+  label: string;
+  kcal: number;
+  p: number;
+  c: number;
+  f: number;
+}
+
+const POPULAR_THAI_QUICK_ADD: QuickAddItem[] = [
+  { label: 'อกไก่ย่าง (150g)', kcal: 248, p: 47, c: 0, f: 5 },
+  { label: 'ไข่ต้ม 1 ฟอง', kcal: 78, p: 6, c: 1, f: 5 },
+  { label: 'ข้าวสวย 1 ทัพพี', kcal: 85, p: 2, c: 18, f: 0 },
+  { label: 'เวย์ 1 สกู๊ป', kcal: 120, p: 24, c: 2, f: 2 },
+  { label: 'ส้มตำไทย 1 จาน', kcal: 110, p: 4, c: 20, f: 2 },
+  { label: 'ลาบไก่ 1 จาน', kcal: 202, p: 30, c: 8, f: 5 },
+  { label: 'กล้วยหอม 1 ลูก', kcal: 105, p: 1, c: 27, f: 0 },
+  { label: 'อเมริกาโน่ไม่หวาน', kcal: 5, p: 0, c: 1, f: 0 },
+];
+
+function MiniCalorieRing({ consumed, target }: { consumed: number; target: number }) {
+  const r = 42;
+  const c = 2 * Math.PI * r;
+  const ratio = target > 0 ? Math.min(1, consumed / target) : 0;
+  const offset = c * (1 - ratio);
+  const remaining = Math.max(0, target - consumed);
+  const isOver = consumed > target && target > 0;
+
+  return (
+    <div className="relative inline-flex h-28 w-28 shrink-0 items-center justify-center">
+      <svg className="h-28 w-28 -rotate-90" viewBox="0 0 104 104">
+        <circle cx="52" cy="52" r={r} fill="none" stroke="currentColor" strokeWidth="9" className="text-zinc-100" />
+        <circle
+          cx="52"
+          cy="52"
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="9"
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+          className={`transition-all duration-500 ${isOver ? 'text-red-600' : 'text-teal-700'}`}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-[10px] text-zinc-500">{isOver ? 'เกินเป้า' : 'เหลือ'}</span>
+        <span className="text-lg font-semibold tabular-nums text-zinc-950">
+          {isOver ? (consumed - target).toLocaleString() : remaining.toLocaleString()}
+        </span>
+        <span className="text-[10px] text-zinc-400">kcal</span>
+      </div>
+    </div>
+  );
+}
+
 function MacroProgress({
   label,
-  planned,
+  actual,
   target,
   barClass,
 }: {
   label: string;
-  planned: number;
+  actual: number;
   target: number;
   barClass: string;
 }) {
-  const pct = target > 0 ? Math.min(100, Math.round((planned / target) * 100)) : 0;
+  const pct = target > 0 ? Math.min(100, Math.round((actual / target) * 100)) : 0;
   return (
     <div>
       <div className="mb-1 flex items-center justify-between text-xs">
         <span className="font-medium text-zinc-700">{label}</span>
         <span className="tabular-nums text-zinc-500">
-          <strong className="text-zinc-900">{planned}g</strong> / {target}g
+          <strong className="text-zinc-900">{actual}g</strong> / {target}g ({pct}%)
         </span>
       </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
@@ -44,16 +98,19 @@ function MacroProgress({
 
 export default function NutritionPage() {
   const [activeMode, setActiveMode] = useState<PlanMode | null>(null);
+  const [todayDate, setTodayDate] = useState<string>('');
+  const [todayLog, setTodayLog] = useState<DailyLog | null>(null);
   const [meals, setMeals] = useState<MealTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [logging, setLogging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Swap modal (full picker fallback)
   const [editingMeal, setEditingMeal] = useState<MealTemplate | null>(null);
+  const [recentLogged, setRecentLogged] = useState<QuickAddItem[]>([]);
 
-  // Inline Hybrid Menu Browser (free text + gallery + instant nutrition)
+  // Inline Hybrid Menu Browser
   const [searchQuery, setSearchQuery] = useState('');
   const [searchSource, setSearchSource] = useState<'all' | 'local' | 'usda' | 'openfoodfacts'>('all');
   const [catalog, setCatalog] = useState<FoodSearchItem[]>([]);
@@ -67,8 +124,6 @@ export default function NutritionPage() {
 
   // Rebalance calculator
   const [completedOrders, setCompletedOrders] = useState<number[]>([]);
-  const [consumedKcal, setConsumedKcal] = useState('');
-  const [consumedProtein, setConsumedProtein] = useState('');
   const [rebalance, setRebalance] = useState<MealRebalanceResult | null>(null);
 
   async function loadAll() {
@@ -77,6 +132,8 @@ export default function NutritionPage() {
     try {
       const dash = await webApi.getDashboard();
       setActiveMode(dash.active_mode);
+      setTodayDate(dash.today.date);
+      setTodayLog(dash.today.log);
       if (dash.active_mode) {
         const res = await webApi.listMeals(dash.active_mode.id);
         setMeals(res.meals);
@@ -121,6 +178,70 @@ export default function NutritionPage() {
       clearTimeout(timer);
     };
   }, [searchQuery, searchSource]);
+
+  async function addIntakeToTodayLog(item: QuickAddItem) {
+    if (!todayDate || !activeMode) return;
+    setLogging(true);
+    setError(null);
+    try {
+      const nextKcal = Math.max(0, (todayLog?.actual_calories ?? 0) + item.kcal);
+      const nextP = Math.max(0, (todayLog?.actual_protein_g ?? 0) + item.p);
+      const nextC = Math.max(0, (todayLog?.actual_carbs_g ?? 0) + item.c);
+      const nextF = Math.max(0, (todayLog?.actual_fat_g ?? 0) + item.f);
+
+      const res = await webApi.upsertDailyLog(todayDate, {
+        mode_id: activeMode.id,
+        actual_calories: nextKcal,
+        actual_protein_g: nextP,
+        actual_carbs_g: nextC,
+        actual_fat_g: nextF,
+      });
+      setTodayLog(res.log);
+      if (item.kcal > 0) {
+        setRecentLogged((prev) => [item, ...prev].slice(0, 8));
+        setNotice(`บันทึก "${item.label}" (+${item.kcal} kcal) เข้าประวัติวันนี้แล้ว`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'บันทึกการกินไม่สำเร็จ');
+    } finally {
+      setLogging(false);
+    }
+  }
+
+  async function resetTodayIntake() {
+    if (!todayDate || !activeMode) return;
+    setLogging(true);
+    try {
+      const res = await webApi.upsertDailyLog(todayDate, {
+        mode_id: activeMode.id,
+        actual_calories: 0,
+        actual_protein_g: 0,
+        actual_carbs_g: 0,
+        actual_fat_g: 0,
+      });
+      setTodayLog(res.log);
+      setCompletedOrders([]);
+      setRecentLogged([]);
+      setNotice('รีเซ็ตยอดบันทึกการกินวันนี้เป็น 0 แล้ว');
+    } finally {
+      setLogging(false);
+    }
+  }
+
+  async function toggleCompletedMeal(meal: MealTemplate) {
+    const isAlreadyDone = completedOrders.includes(meal.meal_order);
+    const sign = isAlreadyDone ? -1 : 1;
+    setCompletedOrders((prev) =>
+      isAlreadyDone ? prev.filter((o) => o !== meal.meal_order) : [...prev, meal.meal_order],
+    );
+    await addIntakeToTodayLog({
+      label: `มื้อ ${meal.meal_order}: ${meal.meal_name}`,
+      kcal: sign * meal.target_kcal,
+      p: sign * meal.protein_g,
+      c: sign * meal.carbs_g,
+      f: sign * meal.fat_g,
+    });
+  }
 
   async function handleRegenerate() {
     if (!activeMode) return;
@@ -185,18 +306,33 @@ export default function NutritionPage() {
     }
   }
 
-  async function handleRebalance(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleLogPickedFoodNow() {
+    if (!pickedFood || !pickedNutrition) return;
+    const portionText =
+      portionUnit === 'gram'
+        ? `${Math.round(pickedGrams)}g`
+        : `${portionQty} × ${pickedFood.serving_label}`;
+    await addIntakeToTodayLog({
+      label: `${pickedFood.name} (${portionText})`,
+      kcal: pickedNutrition.kcal,
+      p: pickedNutrition.p,
+      c: pickedNutrition.c,
+      f: pickedNutrition.f,
+    });
+    setPickedFood(null);
+  }
+
+  async function handleRebalanceNow() {
     if (!activeMode) return;
     setError(null);
     try {
       const res = await webApi.rebalanceMeals({
         mode_id: activeMode.id,
         consumed: {
-          calories: Number(consumedKcal || 0),
-          protein_g: Number(consumedProtein || 0),
-          carbs_g: 0,
-          fat_g: 0,
+          calories: todayLog?.actual_calories ?? 0,
+          protein_g: todayLog?.actual_protein_g ?? 0,
+          carbs_g: todayLog?.actual_carbs_g ?? 0,
+          fat_g: todayLog?.actual_fat_g ?? 0,
         },
         completed_meal_orders: completedOrders,
       });
@@ -206,16 +342,10 @@ export default function NutritionPage() {
     }
   }
 
-  function toggleCompleted(order: number) {
-    setCompletedOrders((prev) =>
-      prev.includes(order) ? prev.filter((o) => o !== order) : [...prev, order],
-    );
-  }
-
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="h-32 animate-pulse rounded-xl bg-zinc-200/70" />
+        <div className="h-36 animate-pulse rounded-xl bg-zinc-200/70" />
         <div className="grid gap-4 md:grid-cols-2">
           <div className="h-44 animate-pulse rounded-xl bg-zinc-200/70" />
           <div className="h-44 animate-pulse rounded-xl bg-zinc-200/70" />
@@ -238,11 +368,14 @@ export default function NutritionPage() {
     );
   }
 
+  const actualKcal = todayLog?.actual_calories ?? 0;
+  const actualP = todayLog?.actual_protein_g ?? 0;
+  const actualC = todayLog?.actual_carbs_g ?? 0;
+  const actualF = todayLog?.actual_fat_g ?? 0;
+  const calDiffActual = actualKcal - activeMode.target_calories;
+
   const totalPlannedKcal = meals.reduce((sum, m) => sum + m.target_kcal, 0);
-  const totalPlannedP = meals.reduce((sum, m) => sum + m.protein_g, 0);
-  const totalPlannedC = meals.reduce((sum, m) => sum + m.carbs_g, 0);
-  const totalPlannedF = meals.reduce((sum, m) => sum + m.fat_g, 0);
-  const calDiff = totalPlannedKcal - activeMode.target_calories;
+  const plannedDiff = totalPlannedKcal - activeMode.target_calories;
 
   const pickedGrams = pickedFood
     ? Math.max(
@@ -263,67 +396,126 @@ export default function NutritionPage() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Daily Target & Macro Anchor Card */}
+      {/* 1. Real-Time Daily Intake Ring + Macros + Cal Diff */}
       <section className="card-surface p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                แผนอาหารประจำวัน · {activeMode.name}
-              </p>
-              <InfoReferenceButton topic="nutrition" label="ดูแหล่งอ้างอิงข้อมูลอาหาร" />
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <MiniCalorieRing consumed={actualKcal} target={activeMode.target_calories} />
+
+          <div className="flex-1 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                    บันทึกการกินวันนี้ · {activeMode.name}
+                  </p>
+                  <InfoReferenceButton topic="nutrition" label="ดูแหล่งอ้างอิงข้อมูลอาหาร" />
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-baseline gap-2.5">
+                  <h1 className="text-xl font-semibold tabular-nums text-zinc-950">
+                    {actualKcal.toLocaleString()} / {activeMode.target_calories.toLocaleString()} kcal
+                  </h1>
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                      calDiffActual > 0
+                        ? 'bg-red-50 text-red-700'
+                        : 'bg-teal-50 text-teal-800'
+                    }`}
+                  >
+                    Cal Diff: {calDiffActual > 0 ? '+' : ''}
+                    {calDiffActual.toLocaleString()} kcal
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                {actualKcal > 0 && (
+                  <button
+                    type="button"
+                    disabled={logging}
+                    onClick={resetTodayIntake}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    รีเซ็ตวันนี้
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={generating}
+                  onClick={handleRegenerate}
+                  className="btn-secondary px-3 py-1.5 text-xs"
+                >
+                  {generating ? 'กำลังรีเซ็ต...' : 'รีเซ็ตแผนมื้อ'}
+                </button>
+              </div>
             </div>
-            <div className="mt-1 flex flex-wrap items-baseline gap-3">
-              <h1 className="text-2xl font-semibold tabular-nums tracking-tight text-zinc-950">
-                {totalPlannedKcal.toLocaleString()}
-                <span className="ml-1 text-sm font-normal text-zinc-500">
-                  / {activeMode.target_calories.toLocaleString()} kcal
-                </span>
-              </h1>
-              <span
-                className={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                  calDiff > 0
-                    ? 'bg-red-50 text-red-700'
-                    : calDiff < 0
-                      ? 'bg-amber-50 text-amber-800'
-                      : 'bg-teal-50 text-teal-800'
-                }`}
-              >
-                Cal Diff: {calDiff > 0 ? '+' : ''}
-                {calDiff.toLocaleString()} kcal
-              </span>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <MacroProgress label="โปรตีน (P)" actual={actualP} target={activeMode.protein_g} barClass="bg-teal-700" />
+              <MacroProgress label="คาร์บ (C)" actual={actualC} target={activeMode.carbs_g} barClass="bg-zinc-600" />
+              <MacroProgress label="ไขมัน (F)" actual={actualF} target={activeMode.fat_g} barClass="bg-amber-600" />
             </div>
           </div>
-
-          <button
-            type="button"
-            disabled={generating}
-            onClick={handleRegenerate}
-            className="btn-secondary shrink-0 text-xs"
-          >
-            {generating ? 'กำลังสร้างแผน...' : 'รีเซ็ตแผนอาหารตามเป้า'}
-          </button>
         </div>
 
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
-          <MacroProgress
-            label="โปรตีน (Protein)"
-            planned={totalPlannedP}
-            target={activeMode.protein_g}
-            barClass="bg-teal-700"
-          />
-          <MacroProgress
-            label="คาร์บ (Carbs)"
-            planned={totalPlannedC}
-            target={activeMode.carbs_g}
-            barClass="bg-zinc-600"
-          />
-          <MacroProgress
-            label="ไขมัน (Fat)"
-            planned={totalPlannedF}
-            target={activeMode.fat_g}
-            barClass="bg-amber-600"
-          />
+        {/* 1-Click Popular Thai Foods Quick-Add Bar */}
+        <div className="mt-5 border-t border-zinc-100 pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-zinc-700">
+              บันทึกด่วนใน 1 คลิก (เมนูไทยยอดนิยม — อัปเดตยอดวันนี้ทันที)
+            </p>
+            <button
+              type="button"
+              onClick={handleRebalanceNow}
+              className="text-xs font-medium text-teal-800 underline hover:text-teal-900"
+            >
+              เกลี่ยมื้อที่เหลืออัตโนมัติ (Rebalance)
+            </button>
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {POPULAR_THAI_QUICK_ADD.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                disabled={logging}
+                onClick={() => addIntakeToTodayLog(item)}
+                className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs text-zinc-800 transition hover:border-teal-700 hover:bg-teal-50 disabled:opacity-50"
+              >
+                <span className="font-medium">+ {item.label}</span>
+                <span className="ml-1.5 tabular-nums text-zinc-500">{item.kcal}</span>
+              </button>
+            ))}
+          </div>
+
+          {recentLogged.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
+              <span>เพิ่งบันทึก:</span>
+              {recentLogged.map((r, i) => (
+                <span key={`${r.label}-${i}`} className="rounded bg-zinc-100 px-2 py-0.5 text-zinc-700">
+                  {r.label} (+{r.kcal})
+                </span>
+              ))}
+            </div>
+          )}
+
+          {rebalance && (
+            <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs">
+              <p className="font-semibold text-zinc-900">
+                {rebalance.is_over_budget
+                  ? `เกินงบวันนี้ ${Math.abs(rebalance.calorie_delta)} kcal`
+                  : `มื้อที่เหลือควรแบ่งรวม ${rebalance.remaining_totals.calories} kcal (P${rebalance.remaining_totals.protein_g}/C${rebalance.remaining_totals.carbs_g}/F${rebalance.remaining_totals.fat_g})`}
+              </p>
+              {rebalance.meals.length > 0 && (
+                <ul className="mt-1.5 divide-y divide-zinc-200">
+                  {rebalance.meals.map((m) => (
+                    <li key={m.meal_order} className="flex justify-between py-1 tabular-nums">
+                      <span className="text-zinc-600">มื้อ {m.meal_order}: {m.meal_name}</span>
+                      <span className="font-medium text-zinc-900">{m.target_kcal} kcal</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -338,15 +530,24 @@ export default function NutritionPage() {
         </div>
       )}
 
-      {/* 2. Current Meal Plan with Food Photos */}
+      {/* 2. Planned Meals (with Photos + Check-to-Log) */}
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-zinc-950">
-          มื้ออาหารตามแผน ({meals.length} มื้อ)
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-zinc-950">
+            มื้ออาหารตามแผน ({meals.length} มื้อ · ติ๊กเพื่อบันทึกว่ากินแล้ว)
+          </h2>
+          {meals.length > 0 && (
+            <span className="text-xs tabular-nums text-zinc-500">
+              รวมตามแผน <strong className="text-zinc-900">{totalPlannedKcal.toLocaleString()} kcal</strong> (Diff:{' '}
+              {plannedDiff > 0 ? '+' : ''}
+              {plannedDiff})
+            </span>
+          )}
+        </div>
 
         {meals.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-500">
-            ยังไม่มีมื้ออาหารในโหมดนี้ กดปุ่ม &ldquo;รีเซ็ตแผนอาหารตามเป้า&rdquo; เพื่อสร้างแผนเริ่มต้น
+            ยังไม่มีมื้ออาหารในโหมดนี้ กดปุ่ม &ldquo;รีเซ็ตแผนมื้อ&rdquo; ด้านบนเพื่อสร้างแผนเริ่มต้น
           </div>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
@@ -356,20 +557,21 @@ export default function NutritionPage() {
                 <article
                   key={meal.id}
                   className={`card-surface flex items-center gap-3.5 p-3.5 ${
-                    checked ? 'bg-zinc-50 opacity-75' : ''
+                    checked ? 'bg-zinc-50 opacity-80' : ''
                   }`}
                 >
                   <FoodThumbnail name={meal.meal_name} className="h-20 w-20" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
+                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-zinc-600">
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={() => toggleCompleted(meal.meal_order)}
+                          disabled={logging}
+                          onChange={() => toggleCompletedMeal(meal)}
                           className="h-3.5 w-3.5 accent-teal-700"
                         />
-                        <span>มื้อที่ {meal.meal_order}</span>
+                        <span>{checked ? `ทานมื้อที่ ${meal.meal_order} แล้ว` : `มื้อที่ ${meal.meal_order}`}</span>
                       </label>
                       <span className="tabular-nums text-xs font-semibold text-zinc-950">
                         {meal.target_kcal} kcal
@@ -400,7 +602,7 @@ export default function NutritionPage() {
         )}
       </section>
 
-      {/* 3. Interactive Visual Menu & Ingredient Explorer */}
+      {/* 3. Free-Text & Visual Hybrid Food Explorer */}
       <section className="card-surface space-y-4 p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -408,7 +610,7 @@ export default function NutritionPage() {
               ค้นหาและเลือกเมนู / วัตถุดิบ
             </h2>
             <p className="text-xs text-zinc-500">
-              พิมพ์ชื่อเมนูได้เลย (Free text) หรือเลือกจากคลังอาหารด้านล่างเพื่อดูสารอาหารทันที
+              พิมพ์ค้นหาได้เลย (Free text) แล้วเลือกเพื่อดูสารอาหาร, ปรับกรัม/จาน, บันทึกกินทันที หรือใส่แทนมื้อในแผน
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -485,7 +687,7 @@ export default function NutritionPage() {
                   </button>
                 </div>
 
-                <div className="grid gap-2 sm:grid-cols-4">
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                   <input
                     type="number"
                     step="0.5"
@@ -509,6 +711,14 @@ export default function NutritionPage() {
                     </option>
                     <option value="gram">กรัม (g)</option>
                   </select>
+                  <button
+                    type="button"
+                    disabled={logging}
+                    onClick={handleLogPickedFoodNow}
+                    className="btn-primary py-1.5 text-xs"
+                  >
+                    + บันทึกกินวันนี้
+                  </button>
                   <select
                     value={assignMealId}
                     onChange={(e) => setAssignMealId(e.target.value)}
@@ -517,7 +727,7 @@ export default function NutritionPage() {
                   >
                     {meals.map((m) => (
                       <option key={m.id} value={m.id}>
-                        ใส่แทนมื้อที่ {m.meal_order}
+                        แทนมื้อที่ {m.meal_order}
                       </option>
                     ))}
                   </select>
@@ -525,9 +735,9 @@ export default function NutritionPage() {
                     type="button"
                     disabled={assigning || !assignMealId}
                     onClick={handleAssignPickedFood}
-                    className="btn-primary py-1.5 text-xs"
+                    className="btn-secondary py-1.5 text-xs"
                   >
-                    {assigning ? 'กำลังบันทึก...' : 'ใช้เมนูนี้'}
+                    {assigning ? 'กำลังบันทึก...' : 'ใส่ลงแผนมื้อ'}
                   </button>
                 </div>
               </div>
@@ -537,14 +747,14 @@ export default function NutritionPage() {
 
         {/* Food Photo Gallery */}
         {catalogLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="h-44 animate-pulse rounded-xl bg-zinc-100" />
             ))}
           </div>
         ) : catalog.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-300 p-6 text-center text-xs text-zinc-500">
-            ไม่พบเมนูที่ค้นหา ลองพิมพ์คำค้นสั้นลง หรือกด &ldquo;เปลี่ยนเมนู&rdquo; ที่การ์ดมื้ออาหารเพื่อกรอกเอง
+            ไม่พบเมนูที่ค้นหา ลองพิมพ์คำค้นสั้นลง หรือกด &ldquo;เปลี่ยนเมนู&rdquo; เพื่อกรอกเอง
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -593,62 +803,6 @@ export default function NutritionPage() {
                 </button>
               );
             })}
-          </div>
-        )}
-      </section>
-
-      {/* 4. Quick Rebalance */}
-      <section className="card-surface p-6">
-        <h2 className="text-base font-semibold text-zinc-950">
-          ปรับสมดุลแคลอรีมื้อที่เหลือ (Meal Rebalance)
-        </h2>
-        <p className="mt-1 text-xs text-zinc-500">
-          ติ๊กมื้อที่ทานแล้วด้านบน แล้วกรอกพลังงานจริงที่กินไปเพื่อเกลี่ยมื้อที่เหลือ
-        </p>
-
-        <form onSubmit={handleRebalance} className="mt-4 flex flex-col gap-2 sm:flex-row">
-          <input
-            type="number"
-            min={0}
-            value={consumedKcal}
-            onChange={(e) => setConsumedKcal(e.target.value)}
-            placeholder="รับประทานไปแล้ว (kcal)"
-            className="input-field flex-1 text-xs"
-          />
-          <input
-            type="number"
-            min={0}
-            value={consumedProtein}
-            onChange={(e) => setConsumedProtein(e.target.value)}
-            placeholder="โปรตีน (g)"
-            className="input-field text-xs sm:w-32"
-          />
-          <button type="submit" className="btn-primary text-xs">
-            คำนวณใหม่
-          </button>
-        </form>
-
-        {rebalance && (
-          <div className="mt-4 space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-xs">
-            <p className="font-semibold text-zinc-900">
-              {rebalance.is_over_budget
-                ? `เกินงบวันนี้ ${Math.abs(rebalance.calorie_delta)} kcal`
-                : `คงเหลือ ${rebalance.remaining_totals.calories} kcal · P ${rebalance.remaining_totals.protein_g}g · C ${rebalance.remaining_totals.carbs_g}g · F ${rebalance.remaining_totals.fat_g}g`}
-            </p>
-            {rebalance.meals.length > 0 && (
-              <ul className="divide-y divide-zinc-200 pt-1">
-                {rebalance.meals.map((m) => (
-                  <li key={m.meal_order} className="flex justify-between py-1.5 tabular-nums">
-                    <span className="text-zinc-700">
-                      มื้อ {m.meal_order}: {m.meal_name}
-                    </span>
-                    <span className="font-medium text-zinc-900">
-                      {m.target_kcal} kcal (P{m.protein_g}/C{m.carbs_g}/F{m.fat_g})
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         )}
       </section>
