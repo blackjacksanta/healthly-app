@@ -1,6 +1,6 @@
 'use client';
 
-import type { ActivityLevel, BiologicalSex } from '@healthy/shared-types';
+import type { ActivityLevel, BiologicalSex, UserSummary } from '@healthy/shared-types';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { exportPayloadToCsv, webApi } from '@/lib/api';
@@ -25,6 +25,7 @@ function parseList(value: string): string[] {
 
 export default function SettingsPage() {
   const router = useRouter();
+  const [account, setAccount] = useState<UserSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -43,6 +44,11 @@ export default function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
+    webApi
+      .getMe()
+      .then((res) => setAccount(res.user))
+      .catch(() => setAccount(null));
+
     webApi
       .getBaseProfile()
       .then(({ profile }) => {
@@ -118,14 +124,65 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleSignOut() {
+    await webApi.logout().catch(() => undefined);
+    router.replace('/login');
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">ตั้งค่าและสิทธิส่วนบุคคล (PDPA)</h1>
-        <p className="text-sm text-slate-600">
-          แก้ไขข้อมูลร่างกายพื้นฐานที่ใช้ร่วมกันทุกโหมด ดาวน์โหลดข้อมูลของคุณ หรือขอลบบัญชีถาวรได้ทันที
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950">
+          ตั้งค่าและบัญชีผู้ใช้
+        </h1>
+        <p className="text-sm text-zinc-500">
+          จัดการบัญชีที่เข้าสู่ระบบ ข้อมูลร่างกายพื้นฐาน และสิทธิส่วนบุคคลตาม PDPA
         </p>
       </div>
+
+      {/* Logged-in Account Profile */}
+      {account && (
+        <section className="card-surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            {account.image ? (
+              <img
+                src={account.image}
+                alt={account.name ?? 'Account avatar'}
+                className="h-14 w-14 rounded-full border border-zinc-200 object-cover"
+              />
+            ) : (
+              <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-lg font-semibold text-white">
+                {(account.is_anonymous ? 'G' : (account.name ?? account.email ?? 'U'))
+                  .trim()
+                  .slice(0, 1)
+                  .toUpperCase()}
+              </span>
+            )}
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-zinc-950">
+                  {account.is_anonymous
+                    ? 'Guest Session'
+                    : (account.name ?? account.email ?? 'ผู้ใช้งาน')}
+                </h2>
+                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+                  {account.is_anonymous ? 'ชั่วคราว (Guest)' : 'บัญชีถาวร'}
+                </span>
+              </div>
+              <p className="mt-0.5 text-sm text-zinc-500">
+                {account.email ?? 'ยังไม่ได้ผูกอีเมล'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-zinc-400">
+                เริ่มใช้งานเมื่อ {new Date(account.created_at).toLocaleDateString('th-TH')}
+              </p>
+            </div>
+          </div>
+
+          <button type="button" onClick={handleSignOut} className="btn-secondary shrink-0 text-xs">
+            ออกจากระบบ
+          </button>
+        </section>
+      )}
 
       {notice && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
