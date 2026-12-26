@@ -2,7 +2,7 @@
 
 import type { DailyLog, MealRebalanceResult, MealTemplate, PlanMode } from '@healthy/shared-types';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FoodPickerModal } from '@/components/FoodPickerModal';
 import { FoodThumbnail } from '@/components/FoodThumbnail';
 import { InfoReferenceButton } from '@/components/InfoReferenceButton';
@@ -97,6 +97,7 @@ function MacroProgress({
 }
 
 export default function NutritionPage() {
+  const explorerRef = useRef<HTMLElement>(null);
   const [activeMode, setActiveMode] = useState<PlanMode | null>(null);
   const [todayDate, setTodayDate] = useState<string>('');
   const [todayLog, setTodayLog] = useState<DailyLog | null>(null);
@@ -119,8 +120,8 @@ export default function NutritionPage() {
   const [pickedFood, setPickedFood] = useState<FoodSearchItem | null>(null);
   const [portionUnit, setPortionUnit] = useState<'serving' | 'gram'>('serving');
   const [portionQty, setPortionQty] = useState('1');
-  const [assignMealId, setAssignMealId] = useState<string>('');
-  const [assigning, setAssigning] = useState(false);
+  const [targetMealOrder, setTargetMealOrder] = useState<number>(1);
+  const [addingItem, setAddingItem] = useState(false);
 
   // Rebalance calculator
   const [completedOrders, setCompletedOrders] = useState<number[]>([]);
@@ -137,7 +138,6 @@ export default function NutritionPage() {
       if (dash.active_mode) {
         const res = await webApi.listMeals(dash.active_mode.id);
         setMeals(res.meals);
-        setAssignMealId((prev) => prev || res.meals[0]?.id || '');
       } else {
         setMeals([]);
       }
@@ -178,6 +178,36 @@ export default function NutritionPage() {
       clearTimeout(timer);
     };
   }, [searchQuery, searchSource]);
+
+  // Group meal items by meal_order so 1 meal slot can hold multiple dishes!
+  const mealGroups = useMemo(() => {
+    const slotCount = Math.max(
+      activeMode?.meal_count_per_day ?? 3,
+      ...meals.map((m) => m.meal_order),
+      1,
+    );
+    const groups: Array<{
+      meal_order: number;
+      items: MealTemplate[];
+      total_kcal: number;
+      total_p: number;
+      total_c: number;
+      total_f: number;
+    }> = [];
+
+    for (let order = 1; order <= slotCount; order++) {
+      const items = meals.filter((m) => m.meal_order === order);
+      groups.push({
+        meal_order: order,
+        items,
+        total_kcal: items.reduce((s, i) => s + i.target_kcal, 0),
+        total_p: items.reduce((s, i) => s + i.protein_g, 0),
+        total_c: items.reduce((s, i) => s + i.carbs_g, 0),
+        total_f: items.reduce((s, i) => s + i.fat_g, 0),
+      });
+    }
+    return groups;
+  }, [meals, activeMode?.meal_count_per_day]);
 
   async function addIntakeToTodayLog(item: QuickAddItem) {
     if (!todayDate || !activeMode) return;
@@ -228,18 +258,19 @@ export default function NutritionPage() {
     }
   }
 
-  async function toggleCompletedMeal(meal: MealTemplate) {
-    const isAlreadyDone = completedOrders.includes(meal.meal_order);
+  async function toggleCompletedMealGroup(group: (typeof mealGroups)[number]) {
+    if (group.items.length === 0) return;
+    const isAlreadyDone = completedOrders.includes(group.meal_order);
     const sign = isAlreadyDone ? -1 : 1;
     setCompletedOrders((prev) =>
-      isAlreadyDone ? prev.filter((o) => o !== meal.meal_order) : [...prev, meal.meal_order],
+      isAlreadyDone ? prev.filter((o) => o !== group.meal_order) : [...prev, group.meal_order],
     );
     await addIntakeToTodayLog({
-      label: `มื้อ ${meal.meal_order}: ${meal.meal_name}`,
-      kcal: sign * meal.target_kcal,
-      p: sign * meal.protein_g,
-      c: sign * meal.carbs_g,
-      f: sign * meal.fat_g,
+      label: `มื้อที่ ${group.meal_order} (${group.items.length} เมนู)`,
+      kcal: sign * group.total_kcal,
+      p: sign * group.total_p,
+      c: sign * group.total_c,
+      f: sign * group.total_f,
     });
   }
 
@@ -273,36 +304,37 @@ export default function NutritionPage() {
     await loadAll();
   }
 
-  async function handleAssignPickedFood() {
-    if (!pickedFood || !assignMealId) return;
-    setAssigning(true);
+  async function handleDeleteMealItem(mealId: string) {
+    await webApi.deleteMealItem(mealId);
+    setNotice('ลบเมนูออกจากมื้อแล้ว');
+    await loadAll();
+  }
+
+  async function handleAppendPickedFood() {
+    if (!activeMode || !pickedFood || !pickedNutrition) return;
+    setAddingItem(true);
     setError(null);
     try {
-      const grams = Math.max(
-        1,
-        portionUnit === 'gram'
-          ? Number(portionQty || 0)
-          : Number(portionQty || 1) * pickedFood.serving_grams,
-      );
       const portionText =
         portionUnit === 'gram'
-          ? `${Math.round(grams)}g`
+          ? `${Math.round(pickedGrams)}g`
           : `${portionQty} × ${pickedFood.serving_label}`;
 
-      await webApi.swapMeal(assignMealId, {
+      await webApi.addMealItem(activeMode.id, {
+        meal_order: targetMealOrder,
         meal_name: `${pickedFood.name} (${portionText})`,
-        target_kcal: Math.round((pickedFood.kcal_per_100g * grams) / 100),
-        protein_g: Math.round((pickedFood.protein_per_100g * grams) / 100),
-        carbs_g: Math.round((pickedFood.carbs_per_100g * grams) / 100),
-        fat_g: Math.round((pickedFood.fat_per_100g * grams) / 100),
+        target_kcal: pickedNutrition.kcal,
+        protein_g: pickedNutrition.p,
+        carbs_g: pickedNutrition.c,
+        fat_g: pickedNutrition.f,
       });
-      setNotice(`เปลี่ยนเป็น "${pickedFood.name}" เรียบร้อยแล้ว`);
+      setNotice(`เพิ่ม "${pickedFood.name}" เข้ามื้อที่ ${targetMealOrder} เรียบร้อยแล้ว`);
       setPickedFood(null);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'บันทึกเมนูไม่สำเร็จ');
+      setError(err instanceof Error ? err.message : 'เพิ่มเมนูไม่สำเร็จ');
     } finally {
-      setAssigning(false);
+      setAddingItem(false);
     }
   }
 
@@ -340,6 +372,11 @@ export default function NutritionPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'คำนวณ Rebalance ไม่สำเร็จ');
     }
+  }
+
+  function jumpToExplorerForMeal(order: number) {
+    setTargetMealOrder(order);
+    explorerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   if (loading) {
@@ -416,9 +453,7 @@ export default function NutritionPage() {
                   </h1>
                   <span
                     className={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                      calDiffActual > 0
-                        ? 'bg-red-50 text-red-700'
-                        : 'bg-teal-50 text-teal-800'
+                      calDiffActual > 0 ? 'bg-red-50 text-red-700' : 'bg-teal-50 text-teal-800'
                     }`}
                   >
                     Cal Diff: {calDiffActual > 0 ? '+' : ''}
@@ -459,7 +494,7 @@ export default function NutritionPage() {
 
         {/* 1-Click Popular Thai Foods Quick-Add Bar */}
         <div className="mt-5 border-t border-zinc-100 pt-4">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium text-zinc-700">
               บันทึกด่วนใน 1 คลิก (เมนูไทยยอดนิยม — อัปเดตยอดวันนี้ทันที)
             </p>
@@ -504,16 +539,6 @@ export default function NutritionPage() {
                   ? `เกินงบวันนี้ ${Math.abs(rebalance.calorie_delta)} kcal`
                   : `มื้อที่เหลือควรแบ่งรวม ${rebalance.remaining_totals.calories} kcal (P${rebalance.remaining_totals.protein_g}/C${rebalance.remaining_totals.carbs_g}/F${rebalance.remaining_totals.fat_g})`}
               </p>
-              {rebalance.meals.length > 0 && (
-                <ul className="mt-1.5 divide-y divide-zinc-200">
-                  {rebalance.meals.map((m) => (
-                    <li key={m.meal_order} className="flex justify-between py-1 tabular-nums">
-                      <span className="text-zinc-600">มื้อ {m.meal_order}: {m.meal_name}</span>
-                      <span className="font-medium text-zinc-900">{m.target_kcal} kcal</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </div>
           )}
         </div>
@@ -530,87 +555,112 @@ export default function NutritionPage() {
         </div>
       )}
 
-      {/* 2. Planned Meals (with Photos + Check-to-Log) */}
+      {/* 2. Grouped Meal Slots (Multiple dishes allowed per meal!) */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-zinc-950">
-            มื้ออาหารตามแผน ({meals.length} มื้อ · ติ๊กเพื่อบันทึกว่ากินแล้ว)
+            มื้ออาหารตามแผน ({mealGroups.length} มื้อ · เพิ่มได้หลายเมนูต่อมื้อ)
           </h2>
-          {meals.length > 0 && (
-            <span className="text-xs tabular-nums text-zinc-500">
-              รวมตามแผน <strong className="text-zinc-900">{totalPlannedKcal.toLocaleString()} kcal</strong> (Diff:{' '}
-              {plannedDiff > 0 ? '+' : ''}
-              {plannedDiff})
-            </span>
-          )}
+          <span className="text-xs tabular-nums text-zinc-500">
+            รวมตามแผน <strong className="text-zinc-900">{totalPlannedKcal.toLocaleString()} kcal</strong> (Diff:{' '}
+            {plannedDiff > 0 ? '+' : ''}
+            {plannedDiff})
+          </span>
         </div>
 
-        {meals.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-500">
-            ยังไม่มีมื้ออาหารในโหมดนี้ กดปุ่ม &ldquo;รีเซ็ตแผนมื้อ&rdquo; ด้านบนเพื่อสร้างแผนเริ่มต้น
-          </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {meals.map((meal) => {
-              const checked = completedOrders.includes(meal.meal_order);
-              return (
-                <article
-                  key={meal.id}
-                  className={`card-surface flex items-center gap-3.5 p-3.5 ${
-                    checked ? 'bg-zinc-50 opacity-80' : ''
-                  }`}
-                >
-                  <FoodThumbnail name={meal.meal_name} className="h-20 w-20" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-zinc-600">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={logging}
-                          onChange={() => toggleCompletedMeal(meal)}
-                          className="h-3.5 w-3.5 accent-teal-700"
-                        />
-                        <span>{checked ? `ทานมื้อที่ ${meal.meal_order} แล้ว` : `มื้อที่ ${meal.meal_order}`}</span>
-                      </label>
-                      <span className="tabular-nums text-xs font-semibold text-zinc-950">
-                        {meal.target_kcal} kcal
-                      </span>
-                    </div>
-                    <h3 className="mt-1 line-clamp-2 text-sm font-semibold text-zinc-900">
-                      {meal.meal_name}
-                    </h3>
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <div className="flex flex-wrap gap-1 text-[10px] font-medium tabular-nums text-zinc-600">
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5">P {meal.protein_g}g</span>
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5">C {meal.carbs_g}g</span>
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5">F {meal.fat_g}g</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setEditingMeal(meal)}
-                        className="shrink-0 rounded-md border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
-                      >
-                        เปลี่ยนเมนู
-                      </button>
-                    </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {mealGroups.map((group) => {
+            const checked = completedOrders.includes(group.meal_order);
+            return (
+              <article
+                key={group.meal_order}
+                className={`card-surface flex flex-col p-4 ${checked ? 'bg-zinc-50 opacity-85' : ''}`}
+              >
+                {/* Meal Slot Header */}
+                <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={logging || group.items.length === 0}
+                      onChange={() => toggleCompletedMealGroup(group)}
+                      className="h-4 w-4 accent-teal-700"
+                    />
+                    <span className="text-sm font-semibold text-zinc-950">
+                      มื้อที่ {group.meal_order}
+                    </span>
+                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                      {group.items.length} เมนู
+                    </span>
+                  </label>
+
+                  <div className="text-right tabular-nums">
+                    <p className="text-sm font-semibold text-zinc-950">{group.total_kcal} kcal</p>
+                    <p className="text-[10px] text-zinc-500">
+                      P{group.total_p} · C{group.total_c} · F{group.total_f}
+                    </p>
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                </div>
+
+                {/* Dishes Inside This Meal */}
+                {group.items.length === 0 ? (
+                  <p className="py-5 text-center text-xs text-zinc-400">ยังไม่มีเมนูในมื้อนี้</p>
+                ) : (
+                  <ul className="mt-2 flex-1 divide-y divide-zinc-100">
+                    {group.items.map((item) => (
+                      <li key={item.id} className="flex items-center gap-3 py-2.5">
+                        <FoodThumbnail name={item.meal_name} className="h-14 w-14" />
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-xs font-semibold text-zinc-900">
+                            {item.meal_name}
+                          </p>
+                          <p className="mt-0.5 text-[11px] tabular-nums text-zinc-500">
+                            {item.target_kcal} kcal · P{item.protein_g} C{item.carbs_g} F{item.fat_g}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 flex-col gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditingMeal(item)}
+                            className="rounded border border-zinc-200 px-2 py-0.5 text-[10px] text-zinc-700 hover:bg-zinc-50"
+                          >
+                            เปลี่ยน
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteMealItem(item.id)}
+                            className="rounded px-2 py-0.5 text-[10px] text-red-600 hover:bg-red-50"
+                          >
+                            ลบ
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => jumpToExplorerForMeal(group.meal_order)}
+                  className="mt-3 w-full rounded-lg border border-dashed border-zinc-300 py-2 text-xs font-medium text-zinc-600 transition hover:border-teal-700 hover:text-teal-800"
+                >
+                  + เพิ่มเมนูในมื้อที่ {group.meal_order}
+                </button>
+              </article>
+            );
+          })}
+        </div>
       </section>
 
       {/* 3. Free-Text & Visual Hybrid Food Explorer */}
-      <section className="card-surface space-y-4 p-6">
+      <section ref={explorerRef} className="card-surface space-y-4 p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-semibold text-zinc-950">
               ค้นหาและเลือกเมนู / วัตถุดิบ
             </h2>
             <p className="text-xs text-zinc-500">
-              พิมพ์ค้นหาได้เลย (Free text) แล้วเลือกเพื่อดูสารอาหาร, ปรับกรัม/จาน, บันทึกกินทันที หรือใส่แทนมื้อในแผน
+              พิมพ์ชื่ออาหาร (Free text) หรือกดเลือกจากการ์ดเพื่อดูสารอาหารและเพิ่มเข้ามื้อที่ต้องการ
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -659,7 +709,7 @@ export default function NutritionPage() {
               <FoodThumbnail
                 name={pickedFood.name}
                 category={pickedFood.category}
-                className="h-24 w-24"
+                className="h-20 w-20"
               />
               <div className="flex-1 space-y-2.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -711,33 +761,32 @@ export default function NutritionPage() {
                     </option>
                     <option value="gram">กรัม (g)</option>
                   </select>
-                  <button
-                    type="button"
-                    disabled={logging}
-                    onClick={handleLogPickedFoodNow}
-                    className="btn-primary py-1.5 text-xs"
-                  >
-                    + บันทึกกินวันนี้
-                  </button>
                   <select
-                    value={assignMealId}
-                    onChange={(e) => setAssignMealId(e.target.value)}
+                    value={targetMealOrder}
+                    onChange={(e) => setTargetMealOrder(Number(e.target.value))}
                     className="input-field py-1.5 text-xs"
-                    disabled={meals.length === 0}
                   >
-                    {meals.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        แทนมื้อที่ {m.meal_order}
+                    {mealGroups.map((g) => (
+                      <option key={g.meal_order} value={g.meal_order}>
+                        เข้ามื้อที่ {g.meal_order}
                       </option>
                     ))}
                   </select>
                   <button
                     type="button"
-                    disabled={assigning || !assignMealId}
-                    onClick={handleAssignPickedFood}
+                    disabled={addingItem}
+                    onClick={handleAppendPickedFood}
+                    className="btn-primary py-1.5 text-xs"
+                  >
+                    {addingItem ? 'กำลังเพิ่ม...' : `+ เพิ่มเข้ามื้อ ${targetMealOrder}`}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={logging}
+                    onClick={handleLogPickedFoodNow}
                     className="btn-secondary py-1.5 text-xs"
                   >
-                    {assigning ? 'กำลังบันทึก...' : 'ใส่ลงแผนมื้อ'}
+                    บันทึกกินทันที
                   </button>
                 </div>
               </div>
@@ -745,16 +794,16 @@ export default function NutritionPage() {
           </div>
         )}
 
-        {/* Food Photo Gallery */}
+        {/* Food Vector Illustration Gallery */}
         {catalogLoading ? (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-44 animate-pulse rounded-xl bg-zinc-100" />
+              <div key={i} className="h-40 animate-pulse rounded-xl bg-zinc-100" />
             ))}
           </div>
         ) : catalog.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-300 p-6 text-center text-xs text-zinc-500">
-            ไม่พบเมนูที่ค้นหา ลองพิมพ์คำค้นสั้นลง หรือกด &ldquo;เปลี่ยนเมนู&rdquo; เพื่อกรอกเอง
+            ไม่พบเมนูที่ค้นหา ลองพิมพ์คำค้นสั้นลง หรือกด &ldquo;เปลี่ยน&rdquo; ที่รายการมื้อเพื่อกรอกเอง
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -780,7 +829,7 @@ export default function NutritionPage() {
                   <FoodThumbnail
                     name={item.name}
                     category={item.category}
-                    className="h-28 w-full rounded-none border-0"
+                    className="h-24 w-full rounded-none border-0"
                   />
                   <div className="flex flex-1 flex-col p-3">
                     <div className="flex items-start justify-between gap-1">

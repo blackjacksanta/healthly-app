@@ -223,6 +223,23 @@ export const webApi = {
       foods: FoodSearchItem[];
       warnings: string[];
     }>(`/api/foods/search?q=${encodeURIComponent(q)}&source=${source}&limit=${limit}`),
+  addMealItem: (
+    modeId: string,
+    payload: {
+      meal_order: number;
+      meal_name: string;
+      target_kcal: number;
+      protein_g: number;
+      carbs_g: number;
+      fat_g: number;
+    },
+  ) =>
+    apiFetch<{ meal: MealTemplate }>(`/api/modes/${modeId}/meals`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteMealItem: (mealId: string) =>
+    apiFetch<void>(`/api/meals/${mealId}`, { method: 'DELETE' }),
   swapMeal: (
     mealId: string,
     payload: Partial<Pick<MealTemplate, 'meal_name' | 'target_kcal' | 'protein_g' | 'carbs_g' | 'fat_g'>>,

@@ -8,6 +8,7 @@ import {
   addExerciseToWorkout,
   createMealTemplate,
   createWorkoutTemplate,
+  deleteMealTemplate,
   deleteWorkoutExercise,
   deleteWorkoutTemplate,
   listMealTemplates,
@@ -115,6 +116,18 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
       });
     }
     return reply.send({ meal });
+  });
+
+  app.delete<{ Params: { mealId: string } }>('/api/meals/:mealId', async (request, reply) => {
+    const deleted = await deleteMealTemplate(request.authUser!.id, request.params.mealId);
+    if (!deleted) {
+      return reply.status(404).send({
+        error: 'Not Found',
+        message: 'Meal template not found.',
+        statusCode: 404,
+      });
+    }
+    return reply.status(204).send();
   });
 
   app.post<{ Params: { id: string } }>('/api/modes/:id/meals/rebalance', async (request, reply) => {

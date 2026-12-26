@@ -76,6 +76,16 @@ export async function updateMealTemplate(
   return res.rows[0] ?? null;
 }
 
+export async function deleteMealTemplate(userId: string, mealId: string): Promise<boolean> {
+  const res = await query(
+    `DELETE FROM meal_templates mt
+     USING plan_modes pm
+     WHERE mt.id = $1 AND mt.mode_id = pm.id AND pm.user_id = $2`,
+    [mealId, userId],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
 export async function listWorkoutTemplates(userId: string, modeId: string): Promise<WorkoutTemplate[]> {
   const templatesRes = await query<{
     id: string;
