@@ -6,8 +6,9 @@ import { config } from '../config.js';
 export const ACCESS_COOKIE_NAME = 'healthy_access_token';
 export const REFRESH_COOKIE_NAME = 'healthy_refresh_token';
 
-const ACCESS_TTL = '15m';
-const REFRESH_TTL_DAYS = 30;
+const ACCESS_TTL = '7d';
+const ACCESS_MAX_AGE_SEC = 7 * 24 * 60 * 60;
+const REFRESH_TTL_DAYS = 365;
 
 const accessSecretKey = new TextEncoder().encode(config.jwtAccessSecret);
 const refreshSecretKey = new TextEncoder().encode(config.jwtRefreshSecret);
@@ -79,7 +80,7 @@ export function setAuthCookies(reply: FastifyReply, accessToken: string, refresh
     secure: config.secureCookies,
     sameSite: 'lax',
     path: '/',
-    maxAge: 15 * 60,
+    maxAge: ACCESS_MAX_AGE_SEC,
   });
   reply.setCookie(REFRESH_COOKIE_NAME, refreshToken, {
     httpOnly: true,

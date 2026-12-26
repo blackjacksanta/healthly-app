@@ -40,7 +40,31 @@ export interface DashboardResponse {
   weekly_review: WeeklyReviewResult | null;
 }
 
-async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+let refreshPromise: Promise<boolean> | null = null;
+
+async function silentRefresh(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE}/api/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+const NO_REFRESH_PATHS = new Set([
+  '/api/auth/refresh',
+  '/api/auth/logout',
+  '/api/auth/guest',
+  '/api/auth/sso',
+]);
+
+async function apiFetch<T>(path: string, init: RequestInit = {}, canRetry = true): Promise<T> {
   const hasBody = init.body !== undefined;
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -50,6 +74,13 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init.headers,
     },
   });
+
+  if (res.status === 401 && canRetry && !NO_REFRESH_PATHS.has(path)) {
+    const refreshed = await silentRefresh();
+    if (refreshed) {
+      return apiFetch<T>(path, init, false);
+    }
+  }
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({ message: res.statusText }));
