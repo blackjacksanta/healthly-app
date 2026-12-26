@@ -1,8 +1,9 @@
 'use client';
 
 import type { EquipmentLevel } from '@healthy/shared-types';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MuscleDiagram } from '@/components/MuscleDiagram';
+import { webApi } from '@/lib/api';
 import {
   EXERCISE_CATEGORIES,
   EXERCISE_LIBRARY,
@@ -45,13 +46,49 @@ export function ExercisePickerModal({
   const [category, setCategory] = useState<ExerciseCategory | 'all'>('all');
   const [filterByEquip, setFilterByEquip] = useState(selectedEquipment.length > 0);
   const [search, setSearch] = useState('');
-  const [customMode, setCustomMode] = useState(false);
+  const [sourceTab, setSourceTab] = useState<'local' | 'wger' | 'custom'>('local');
+  const [wgerItems, setWgerItems] = useState<
+    Array<{ id: number; name: string; category: string; muscles: string[]; equipment: string[] }>
+  >([]);
+  const [wgerLoading, setWgerLoading] = useState(false);
+  const [wgerNote, setWgerNote] = useState<string | null>(null);
 
   const [name, setName] = useState(initial?.exercise_name ?? '');
   const [sets, setSets] = useState(String(initial?.sets ?? 3));
   const [reps, setReps] = useState(initial?.reps ?? '10–12');
   const [restSec, setRestSec] = useState(String(initial?.rest_sec ?? 60));
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (sourceTab !== 'wger') return;
+    let cancelled = false;
+    setWgerLoading(true);
+    setWgerNote(null);
+    const timer = setTimeout(() => {
+      webApi
+        .searchExternalExercises(search, 30)
+        .then((res) => {
+          if (cancelled) return;
+          setWgerItems(res.exercises);
+          if (res.source === 'unavailable') {
+            setWgerNote(res.message ?? 'ไม่สามารถดึงข้อมูลจาก wger.de ได้ชั่วคราว');
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setWgerItems([]);
+            setWgerNote('ไม่สามารถเชื่อมต่อคลังท่าภายนอก wger.de ได้');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setWgerLoading(false);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [sourceTab, search]);
 
   const filteredExercises = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -74,7 +111,6 @@ export function ExercisePickerModal({
     setSets(String(item.defaultSets));
     setReps(item.defaultReps);
     setRestSec(String(item.defaultRestSec));
-    setCustomMode(false);
   }
 
   async function handleConfirm(e: React.FormEvent) {
@@ -125,23 +161,34 @@ export function ExercisePickerModal({
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {/* Selected Mode Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setCustomMode(false)}
+                onClick={() => setSourceTab('local')}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  !customMode
+                  sourceTab === 'local'
                     ? 'bg-zinc-900 text-white'
                     : 'border border-zinc-200 text-zinc-600 hover:bg-zinc-50'
                 }`}
               >
-                เลือกจากคลังท่า ({EXERCISE_LIBRARY.length} ท่า)
+                คลังแนะนำ ({EXERCISE_LIBRARY.length})
               </button>
               <button
                 type="button"
-                onClick={() => setCustomMode(true)}
+                onClick={() => setSourceTab('wger')}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  customMode
+                  sourceTab === 'wger'
+                    ? 'bg-zinc-900 text-white'
+                    : 'border border-zinc-200 text-zinc-600 hover:bg-zinc-50'
+                }`}
+              >
+                คลังภายนอก (wger.de)
+              </button>
+              <button
+                type="button"
+                onClick={() => setSourceTab('custom')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  sourceTab === 'custom'
                     ? 'bg-zinc-900 text-white'
                     : 'border border-zinc-200 text-zinc-600 hover:bg-zinc-50'
                 }`}
@@ -150,7 +197,7 @@ export function ExercisePickerModal({
               </button>
             </div>
 
-            {!customMode && selectedEquipment.length > 0 && (
+            {sourceTab === 'local' && selectedEquipment.length > 0 && (
               <label className="flex items-center gap-1.5 text-xs text-zinc-600">
                 <input
                   type="checkbox"
@@ -163,7 +210,7 @@ export function ExercisePickerModal({
             )}
           </div>
 
-          {!customMode ? (
+          {sourceTab === 'local' ? (
             <>
               <input
                 type="search"
@@ -236,6 +283,60 @@ export function ExercisePickerModal({
                   })
                 )}
               </div>
+            </>
+          ) : sourceTab === 'wger' ? (
+            <>
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหาในฐานข้อมูลเปิด wger.de เช่น Bench, Curl, Squat..."
+                className="input-field text-xs"
+              />
+              {wgerLoading ? (
+                <p className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-center text-xs text-zinc-500">
+                  กำลังค้นหาจาก wger.de...
+                </p>
+              ) : wgerNote ? (
+                <p className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-center text-xs text-zinc-600">
+                  {wgerNote}
+                </p>
+              ) : (
+                <div className="grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                  {wgerItems.length === 0 ? (
+                    <p className="col-span-full rounded-lg border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-500">
+                      ไม่พบท่าที่ค้นหาใน wger.de
+                    </p>
+                  ) : (
+                    wgerItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setName(item.name);
+                          setSets('3');
+                          setReps('10–12');
+                          setRestSec('60');
+                        }}
+                        className={`rounded-lg border p-3 text-left transition ${
+                          name === item.name
+                            ? 'border-teal-700 bg-teal-50 ring-1 ring-teal-700'
+                            : 'border-zinc-200 bg-white hover:border-zinc-400'
+                        }`}
+                      >
+                        <p className="text-xs font-semibold text-zinc-900">{item.name}</p>
+                        <p className="mt-1 text-[11px] text-zinc-500">
+                          {item.category}
+                          {item.muscles.length > 0 ? ` · ${item.muscles.slice(0, 2).join(', ')}` : ''}
+                        </p>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+              <p className="text-[10px] text-zinc-400">
+                แหล่งข้อมูล: wger Open Exercise Database (wger.de) · แคช 12 ชั่วโมง
+              </p>
             </>
           ) : (
             <label className="block text-xs font-medium text-zinc-700">

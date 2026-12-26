@@ -159,6 +159,20 @@ export const webApi = {
   // Workouts & Meals CRUD
   listWorkouts: (modeId: string) =>
     apiFetch<{ workouts: WorkoutTemplate[] }>(`/api/modes/${modeId}/workouts`),
+  searchExternalExercises: (q: string, limit = 40) =>
+    apiFetch<{
+      source: string;
+      total: number;
+      exercises: Array<{
+        id: number;
+        name: string;
+        category: string;
+        muscles: string[];
+        equipment: string[];
+        source: 'wger';
+      }>;
+      message?: string;
+    }>(`/api/exercises/catalog?q=${encodeURIComponent(q)}&limit=${limit}`),
   rescheduleWorkout: (templateId: string, day_of_week: number) =>
     apiFetch<{ workout: WorkoutTemplate }>(`/api/workouts/${templateId}/reschedule`, {
       method: 'PATCH',

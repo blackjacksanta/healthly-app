@@ -4,6 +4,7 @@ import type { EquipmentLevel, PlanMode, WorkoutExercise, WorkoutTemplate } from 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ExercisePickerModal } from '@/components/ExercisePickerModal';
+import { InfoReferenceButton } from '@/components/InfoReferenceButton';
 import { MuscleDiagram } from '@/components/MuscleDiagram';
 import { webApi } from '@/lib/api';
 import {
@@ -141,9 +142,12 @@ export default function WorkoutsPage() {
       <section className="card-surface space-y-5 p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-              โปรแกรมออกกำลังกาย
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                โปรแกรมออกกำลังกาย
+              </p>
+              <InfoReferenceButton topic="workout" label="ดูแหล่งอ้างอิงท่าฝึกและแคลอรี MET" />
+            </div>
             <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-zinc-950">
               {activeMode.name}
             </h1>

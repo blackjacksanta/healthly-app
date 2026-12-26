@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { IconCheck, IconPin } from '@/components/Icons';
+import { InfoReferenceButton } from '@/components/InfoReferenceButton';
 import { LazyLoginBanner } from '@/components/LazyLoginBanner';
 import { type DashboardResponse, webApi } from '@/lib/api';
 import { estimateExerciseCalories, estimateWorkoutCalories } from '@/lib/exerciseMeta';
@@ -294,7 +295,10 @@ export default function DashboardPage() {
 
             <div className="w-full flex-1 space-y-3.5">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-zinc-950">พลังงานและสารอาหารวันนี้</h2>
+                <div className="flex items-center gap-1.5">
+                  <h2 className="text-sm font-semibold text-zinc-950">พลังงานและสารอาหารวันนี้</h2>
+                  <InfoReferenceButton topic="energy" label="ดูแหล่งอ้างอิงสูตร BMR / TDEE / BMI" />
+                </div>
                 <span className="tabular-nums text-xs text-zinc-500">
                   เป้า {targetKcal.toLocaleString()} kcal
                 </span>

@@ -8,7 +8,7 @@ import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { logRoutes } from './routes/logs.js';
 import { modeRoutes } from './routes/modes.js';
-import { planRoutes } from './routes/plans.js';
+import { planRoutes, publicCatalogRoutes } from './routes/plans.js';
 import { userRoutes } from './routes/user.js';
 
 async function bootstrap() {
@@ -30,6 +30,7 @@ async function bootstrap() {
   await app.register(cookie);
 
   await app.register(healthRoutes);
+  await app.register(publicCatalogRoutes);
   await app.register(authRoutes);
   await app.register(userRoutes);
   await app.register(modeRoutes);

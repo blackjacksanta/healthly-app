@@ -3,6 +3,7 @@
 import type { MealRebalanceResult, MealTemplate, PlanMode } from '@healthy/shared-types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { InfoReferenceButton } from '@/components/InfoReferenceButton';
 import { webApi } from '@/lib/api';
 
 export default function NutritionPage() {
@@ -132,9 +133,12 @@ export default function NutritionPage() {
     <div className="space-y-6">
       <section className="card-surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            แผนอาหารประจำวัน
-          </p>
+          <div className="flex items-center gap-1.5">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              แผนอาหารประจำวัน
+            </p>
+            <InfoReferenceButton topic="nutrition" label="ดูแหล่งอ้างอิงการคำนวณ Macros" />
+          </div>
           <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-zinc-950">
             {activeMode.name}
           </h1>

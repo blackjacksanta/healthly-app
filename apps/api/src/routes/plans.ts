@@ -354,3 +354,97 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 }
+
+interface WgerCatalogItem {
+  id: number;
+  name: string;
+  category: string;
+  muscles: string[];
+  equipment: string[];
+  source: 'wger';
+}
+
+let wgerCache: { fetchedAt: number; items: WgerCatalogItem[] } | null = null;
+const WGER_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+
+export async function publicCatalogRoutes(app: FastifyInstance): Promise<void> {
+  /**
+   * Proxy to wger Open Exercise Database (https://wger.de/api/v2/exerciseinfo/)
+   * with 12-hour in-memory caching. Free, open-source, no API key required.
+   */
+  app.get('/api/exercises/catalog', async (request, reply) => {
+    const querySchema = z.object({
+      q: z.string().max(80).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(40),
+    });
+    const parsed = querySchema.safeParse(request.query);
+    const q = parsed.success ? (parsed.data.q?.trim().toLowerCase() ?? '') : '';
+    const limit = parsed.success ? parsed.data.limit : 40;
+
+    try {
+      const now = Date.now();
+      if (!wgerCache || now - wgerCache.fetchedAt > WGER_CACHE_TTL_MS) {
+        const res = await fetch(
+          'https://wger.de/api/v2/exerciseinfo/?language=2&limit=100',
+          { signal: AbortSignal.timeout(8_000) },
+        );
+        if (!res.ok) {
+          throw new Error(`wger returned HTTP ${res.status}`);
+        }
+        const json = (await res.json()) as {
+          results?: Array<{
+            id: number;
+            translations?: Array<{ language: number; name?: string }>;
+            category?: { name?: string };
+            muscles?: Array<{ name_en?: string; name?: string }>;
+            equipment?: Array<{ name?: string }>;
+          }>;
+        };
+
+        const items: WgerCatalogItem[] = [];
+        for (const row of json.results ?? []) {
+          const en = row.translations?.find((t) => t.language === 2 && t.name?.trim());
+          const name = en?.name?.trim();
+          if (!name) continue;
+          items.push({
+            id: row.id,
+            name,
+            category: row.category?.name ?? 'General',
+            muscles: (row.muscles ?? [])
+              .map((m) => m.name_en || m.name || '')
+              .filter(Boolean),
+            equipment: (row.equipment ?? [])
+              .map((e) => e.name || '')
+              .filter(Boolean),
+            source: 'wger',
+          });
+        }
+
+        wgerCache = { fetchedAt: now, items };
+      }
+
+      const filtered = q
+        ? wgerCache.items.filter(
+            (item) =>
+              item.name.toLowerCase().includes(q) ||
+              item.category.toLowerCase().includes(q) ||
+              item.muscles.some((m) => m.toLowerCase().includes(q)),
+          )
+        : wgerCache.items;
+
+      return reply.send({
+        source: 'wger.de',
+        total: filtered.length,
+        exercises: filtered.slice(0, limit),
+      });
+    } catch (err) {
+      app.log.warn({ err }, 'Failed to fetch wger external exercise catalog');
+      return reply.status(200).send({
+        source: 'unavailable',
+        total: 0,
+        exercises: [],
+        message: 'ไม่สามารถเชื่อมต่อฐานข้อมูลภายนอก wger.de ได้ในขณะนี้',
+      });
+    }
+  });
+}
