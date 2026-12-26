@@ -3,6 +3,7 @@ import type {
   ConsentType,
   CreatePlanModeRequest,
   DailyLog,
+  EquipmentLevel,
   GoalType,
   HealthMetrics,
   MealRebalanceResult,
@@ -116,10 +117,12 @@ export const webApi = {
     }),
   activateMode: (id: string) =>
     apiFetch<{ active_mode_id: string }>(`/api/modes/${id}/activate`, { method: 'POST' }),
-  generateModePlan: (id: string) =>
+  generateModePlan: (id: string, equipment_levels?: EquipmentLevel[]) =>
     apiFetch<{ mode_id: string; workouts_created: number; meals_created: number }>(
       `/api/modes/${id}/generate-plan`,
-      { method: 'POST' },
+      equipment_levels && equipment_levels.length > 0
+        ? { method: 'POST', body: JSON.stringify({ equipment_levels }) }
+        : { method: 'POST' },
     ),
 
   // Workouts & Meals CRUD

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { IconCheck, IconPin } from '@/components/Icons';
 import { LazyLoginBanner } from '@/components/LazyLoginBanner';
 import { type DashboardResponse, webApi } from '@/lib/api';
+import { estimateExerciseCalories, estimateWorkoutCalories } from '@/lib/exerciseMeta';
 
 function getNextMondayIso(): string {
   const d = new Date();
@@ -377,21 +378,42 @@ export default function DashboardPage() {
           </div>
 
           {dashboard.today.workout?.exercises && dashboard.today.workout.exercises.length > 0 ? (
-            <ul className="mt-4 flex-1 divide-y divide-zinc-100">
-              {dashboard.today.workout.exercises.map((ex, idx) => (
-                <li key={ex.id} className="flex items-center justify-between gap-3 py-3">
-                  <div className="flex items-center gap-3">
-                    <span className="w-5 tabular-nums text-xs font-medium text-zinc-400">
-                      {idx + 1}.
+            <>
+              <p className="mt-2 text-xs tabular-nums text-teal-800">
+                เผาผลาญประมาณ{' '}
+                <strong>
+                  ~
+                  {estimateWorkoutCalories(
+                    dashboard.today.workout.exercises,
+                    dashboard.profile?.current_weight_kg ?? null,
+                  )}{' '}
+                  kcal
+                </strong>
+              </p>
+              <ul className="mt-3 flex-1 divide-y divide-zinc-100">
+                {dashboard.today.workout.exercises.map((ex, idx) => (
+                  <li key={ex.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className="w-5 tabular-nums text-xs font-medium text-zinc-400">
+                        {idx + 1}.
+                      </span>
+                      <span className="text-sm text-zinc-900">{ex.exercise_name}</span>
+                    </div>
+                    <span className="shrink-0 tabular-nums text-xs font-medium text-zinc-500">
+                      {ex.sets} × {ex.reps} · ~
+                      {estimateExerciseCalories(
+                        ex.exercise_name,
+                        ex.sets,
+                        ex.reps,
+                        ex.rest_sec,
+                        dashboard.profile?.current_weight_kg ?? null,
+                      )}{' '}
+                      kcal
                     </span>
-                    <span className="text-sm text-zinc-900">{ex.exercise_name}</span>
-                  </div>
-                  <span className="shrink-0 tabular-nums text-xs font-medium text-zinc-500">
-                    {ex.sets} × {ex.reps}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </>
           ) : (
             <div className="mt-4 flex-1 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-5 text-center text-xs leading-relaxed text-zinc-600">
               ยังไม่มีตารางฝึกสำหรับวันนี้ สามารถสร้างแผนอัตโนมัติได้ที่หน้า{' '}

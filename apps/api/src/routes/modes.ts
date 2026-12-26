@@ -145,6 +145,7 @@ export async function modeRoutes(app: FastifyInstance): Promise<void> {
 
   /**
    * Re-generate tailored workout & meal templates for an existing plan mode.
+   * Accepts optional `equipment_levels` array for flexible multi-location plans.
    */
   app.post<{ Params: { id: string } }>('/api/modes/:id/generate-plan', async (request, reply) => {
     const userId = request.authUser!.id;
@@ -157,12 +158,35 @@ export async function modeRoutes(app: FastifyInstance): Promise<void> {
       });
     }
 
+    const bodySchema = z
+      .object({
+        equipment_levels: z
+          .array(
+            z.enum([
+              'full_gym',
+              'commercial_basic',
+              'dumbbell_home',
+              'barbell_home',
+              'kettlebell',
+              'resistance_bands',
+              'cardio_only',
+              'bodyweight',
+            ]),
+          )
+          .min(1)
+          .optional(),
+      })
+      .optional();
+    const bodyParsed = bodySchema.safeParse(request.body);
+    const equipmentLevels = bodyParsed.success ? bodyParsed.data?.equipment_levels : undefined;
+
     const profile = await getBaseProfile(userId);
     const workouts = generateWorkoutPlan({
       goal_type: mode.goal_type,
       workout_days_per_week: mode.workout_days_per_week,
       session_duration_min: mode.session_duration_min,
       equipment_level: mode.equipment_level,
+      equipment_levels: equipmentLevels,
       schedule_days: mode.schedule_days,
       injuries: profile?.injuries ?? [],
     });

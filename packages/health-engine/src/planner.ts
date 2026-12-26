@@ -50,6 +50,8 @@ export interface GenerateWorkoutInput {
   workout_days_per_week: number;
   session_duration_min: number;
   equipment_level: EquipmentLevel;
+  /** Optional multi-equipment list (e.g. ['full_gym', 'dumbbell_home', 'cardio_only']) */
+  equipment_levels?: EquipmentLevel[];
   schedule_days?: number[];
   injuries?: string[];
 }
@@ -223,17 +225,34 @@ export function generateWorkoutPlan(input: GenerateWorkoutInput): GeneratedWorko
 
   if (days.length === 0) return [];
 
+  const equipmentList: EquipmentLevel[] =
+    input.equipment_levels && input.equipment_levels.length > 0
+      ? input.equipment_levels
+      : [input.equipment_level];
+  const hasCardioEquipment = equipmentList.includes('cardio_only');
+  const strengthEquipmentList = equipmentList.filter((e) => e !== 'cardio_only');
+
   const scheme = workoutScheme(input.goal_type);
   const injuries = input.injuries ?? [];
   const shortSession = input.session_duration_min <= 35;
   const setsPerMove = shortSession ? Math.max(2, scheme.sets - 1) : scheme.sets;
 
-  const buildExercises = (slots: Array<'push' | 'pull' | 'legs' | 'core' | 'cardio'>): GeneratedExercise[] => {
+  const buildExercises = (
+    slots: Array<'push' | 'pull' | 'legs' | 'core' | 'cardio'>,
+    dayIdx = 0,
+  ): GeneratedExercise[] => {
     const out: GeneratedExercise[] = [];
-    slots.forEach((slot) => {
-      const pool = pickExercisePool(input.equipment_level, slot, injuries);
+    const seen = new Set<string>();
+    slots.forEach((slot, slotIdx) => {
+      const equipForSlot =
+        slot === 'cardio' || strengthEquipmentList.length === 0
+          ? 'cardio_only'
+          : strengthEquipmentList[(dayIdx + slotIdx) % strengthEquipmentList.length]!;
+      const pool = pickExercisePool(equipForSlot, slot, injuries);
       const take = shortSession ? 1 : slot === 'core' || slot === 'cardio' ? 1 : 2;
       for (const name of pool.slice(0, take)) {
+        if (seen.has(name)) continue;
+        seen.add(name);
         out.push({
           exercise_name: name,
           sets: slot === 'cardio' ? 1 : setsPerMove,
@@ -247,19 +266,23 @@ export function generateWorkoutPlan(input: GenerateWorkoutInput): GeneratedWorko
     return out;
   };
 
-  if (input.equipment_level === 'cardio_only') {
+  if (strengthEquipmentList.length === 0 && hasCardioEquipment) {
     return days.map((day, idx) => ({
       day_of_week: day,
       split_name: idx % 2 === 0 ? 'Cardio Conditioning + Core' : 'Zone 2 Cardio + Mobility',
-      exercises: buildExercises(['cardio', 'core']),
+      exercises: buildExercises(['cardio', 'core'], idx),
     }));
   }
+
+  type Slot = 'push' | 'pull' | 'legs' | 'core' | 'cardio';
+  const withCardio = (slots: Slot[]): Slot[] =>
+    hasCardioEquipment && !slots.includes('cardio') ? [...slots, 'cardio'] : slots;
 
   if (days.length <= 3) {
     return days.map((day, idx) => ({
       day_of_week: day,
       split_name: `Full Body ${String.fromCharCode(65 + idx)}`,
-      exercises: buildExercises(['push', 'pull', 'legs', 'core']),
+      exercises: buildExercises(withCardio(['push', 'pull', 'legs', 'core']), idx),
     }));
   }
 
@@ -275,7 +298,7 @@ export function generateWorkoutPlan(input: GenerateWorkoutInput): GeneratedWorko
       return {
         day_of_week: day,
         split_name: p.name,
-        exercises: buildExercises(p.slots),
+        exercises: buildExercises(withCardio(p.slots), idx),
       };
     });
   }
@@ -294,7 +317,7 @@ export function generateWorkoutPlan(input: GenerateWorkoutInput): GeneratedWorko
     return {
       day_of_week: day,
       split_name: p.name,
-      exercises: buildExercises(p.slots),
+      exercises: buildExercises(withCardio(p.slots), idx),
     };
   });
 }

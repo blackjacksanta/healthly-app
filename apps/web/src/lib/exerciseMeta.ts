@@ -1,3 +1,5 @@
+import type { EquipmentLevel, WorkoutExercise } from '@healthy/shared-types';
+
 export type MuscleGroup =
   | 'chest'
   | 'back'
@@ -9,6 +11,144 @@ export type MuscleGroup =
   | 'glutes'
   | 'calves'
   | 'core';
+
+export type ExerciseCategory = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'core' | 'cardio';
+
+export const EXERCISE_CATEGORIES: Array<{ value: ExerciseCategory | 'all'; label: string }> = [
+  { value: 'all', label: 'ทั้งหมด' },
+  { value: 'chest', label: 'อก' },
+  { value: 'back', label: 'หลัง' },
+  { value: 'shoulders', label: 'ไหล่' },
+  { value: 'arms', label: 'แขน' },
+  { value: 'legs', label: 'ขา/สะโพก' },
+  { value: 'core', label: 'แกนกลาง' },
+  { value: 'cardio', label: 'คาร์ดิโอ' },
+];
+
+export interface ExerciseLibraryItem {
+  name: string;
+  category: ExerciseCategory;
+  equipment: EquipmentLevel[];
+  defaultSets: number;
+  defaultReps: string;
+  defaultRestSec: number;
+  met: number;
+}
+
+export const EXERCISE_LIBRARY: ExerciseLibraryItem[] = [
+  // Chest
+  { name: 'Barbell Bench Press', category: 'chest', equipment: ['full_gym', 'barbell_home'], defaultSets: 4, defaultReps: '8–10', defaultRestSec: 90, met: 5.5 },
+  { name: 'Dumbbell Bench Press', category: 'chest', equipment: ['full_gym', 'commercial_basic', 'dumbbell_home'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 75, met: 5.2 },
+  { name: 'Incline Dumbbell Press', category: 'chest', equipment: ['full_gym', 'commercial_basic', 'dumbbell_home'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 75, met: 5.2 },
+  { name: 'Machine Chest Press', category: 'chest', equipment: ['full_gym', 'commercial_basic'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 60, met: 4.5 },
+  { name: 'Cable Fly', category: 'chest', equipment: ['full_gym', 'commercial_basic'], defaultSets: 3, defaultReps: '12–15', defaultRestSec: 60, met: 4.0 },
+  { name: 'Push-Up', category: 'chest', equipment: ['bodyweight', 'dumbbell_home'], defaultSets: 3, defaultReps: '10–15', defaultRestSec: 60, met: 5.0 },
+  { name: 'Incline Push-Up', category: 'chest', equipment: ['bodyweight'], defaultSets: 3, defaultReps: '12–15', defaultRestSec: 60, met: 4.2 },
+  { name: 'Band Chest Press', category: 'chest', equipment: ['resistance_bands'], defaultSets: 3, defaultReps: '12–15', defaultRestSec: 60, met: 4.2 },
+  { name: 'Kettlebell Floor Press', category: 'chest', equipment: ['kettlebell'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 75, met: 5.0 },
+
+  // Back
+  { name: 'Lat Pulldown', category: 'back', equipment: ['full_gym', 'commercial_basic'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 75, met: 4.8 },
+  { name: 'Seated Cable Row', category: 'back', equipment: ['full_gym', 'commercial_basic'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 75, met: 4.8 },
+  { name: 'Barbell Bent-Over Row', category: 'back', equipment: ['full_gym', 'barbell_home'], defaultSets: 4, defaultReps: '8–10', defaultRestSec: 90, met: 5.8 },
+  { name: 'One-Arm Dumbbell Row', category: 'back', equipment: ['full_gym', 'commercial_basic', 'dumbbell_home'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 60, met: 5.0 },
+  { name: 'Chest-Supported Dumbbell Row', category: 'back', equipment: ['full_gym', 'dumbbell_home'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 60, met: 4.8 },
+  { name: 'Pull-Up / Chin-Up', category: 'back', equipment: ['full_gym', 'bodyweight', 'barbell_home'], defaultSets: 3, defaultReps: '6–10', defaultRestSec: 90, met: 6.0 },
+  { name: 'Inverted Row', category: 'back', equipment: ['bodyweight'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 60, met: 4.8 },
+  { name: 'Band Seated Row', category: 'back', equipment: ['resistance_bands'], defaultSets: 3, defaultReps: '12–15', defaultRestSec: 60, met: 4.0 },
+  { name: 'Kettlebell Gorilla Row', category: 'back', equipment: ['kettlebell'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 75, met: 5.5 },
+
+  // Shoulders
+  { name: 'Dumbbell Shoulder Press', category: 'shoulders', equipment: ['full_gym', 'commercial_basic', 'dumbbell_home'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 75, met: 5.0 },
+  { name: 'Overhead Barbell Press', category: 'shoulders', equipment: ['full_gym', 'barbell_home'], defaultSets: 4, defaultReps: '8–10', defaultRestSec: 90, met: 5.5 },
+  { name: 'Dumbbell Lateral Raise', category: 'shoulders', equipment: ['full_gym', 'commercial_basic', 'dumbbell_home'], defaultSets: 3, defaultReps: '12–15', defaultRestSec: 45, met: 3.8 },
+  { name: 'Face Pull', category: 'shoulders', equipment: ['full_gym', 'commercial_basic', 'resistance_bands'], defaultSets: 3, defaultReps: '12–15', defaultRestSec: 45, met: 3.8 },
+  { name: 'Kettlebell Overhead Press', category: 'shoulders', equipment: ['kettlebell'], defaultSets: 3, defaultReps: '8–12', defaultRestSec: 75, met: 5.2 },
+
+  // Arms
+  { name: 'Dumbbell Bicep Curl', category: 'arms', equipment: ['full_gym', 'commercial_basic', 'dumbbell_home'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 45, met: 3.8 },
+  { name: 'Dumbbell Hammer Curl', category: 'arms', equipment: ['full_gym', 'commercial_basic', 'dumbbell_home'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 45, met: 3.8 },
+  { name: 'Cable Tricep Pushdown', category: 'arms', equipment: ['full_gym', 'commercial_basic'], defaultSets: 3, defaultReps: '12–15', defaultRestSec: 45, met: 3.8 },
+  { name: 'Tricep Bench Dip', category: 'arms', equipment: ['bodyweight', 'dumbbell_home'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 60, met: 4.5 },
+
+  // Legs & Glutes
+  { name: 'Barbell Back Squat', category: 'legs', equipment: ['full_gym', 'barbell_home'], defaultSets: 4, defaultReps: '8–10', defaultRestSec: 90, met: 6.2 },
+  { name: 'Leg Press', category: 'legs', equipment: ['full_gym', 'commercial_basic'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 90, met: 5.5 },
+  { name: 'Dumbbell Goblet Squat', category: 'legs', equipment: ['full_gym', 'commercial_basic', 'dumbbell_home', 'kettlebell'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 75, met: 5.8 },
+  { name: 'Bodyweight Squat', category: 'legs', equipment: ['bodyweight'], defaultSets: 3, defaultReps: '15–20', defaultRestSec: 45, met: 5.0 },
+  { name: 'Romanian Deadlift', category: 'legs', equipment: ['full_gym', 'barbell_home', 'dumbbell_home'], defaultSets: 3, defaultReps: '10–12', defaultRestSec: 75, met: 5.8 },
+  { name: 'Walking Lunge', category: 'legs', equipment: ['full_gym', 'dumbbell_home', 'bodyweight'], defaultSets: 3, defaultReps: '10 / ข้าง', defaultRestSec: 60, met: 5.8 },
+  { name: 'Hip Thrust / Glute Bridge', category: 'legs', equipment: ['full_gym', 'barbell_home', 'dumbbell_home', 'bodyweight'], defaultSets: 3, defaultReps: '12–15', defaultRestSec: 60, met: 4.8 },
+  { name: 'Seated Leg Curl', category: 'legs', equipment: ['full_gym', 'commercial_basic'], defaultSets: 3, defaultReps: '12–15', defaultRestSec: 60, met: 4.2 },
+  { name: 'Kettlebell Swing', category: 'legs', equipment: ['kettlebell'], defaultSets: 3, defaultReps: '15', defaultRestSec: 60, met: 7.5 },
+  { name: 'Standing Calf Raise', category: 'legs', equipment: ['full_gym', 'commercial_basic', 'dumbbell_home', 'bodyweight'], defaultSets: 3, defaultReps: '15–20', defaultRestSec: 45, met: 3.5 },
+
+  // Core
+  { name: 'Plank Hold', category: 'core', equipment: ['bodyweight', 'full_gym', 'dumbbell_home'], defaultSets: 3, defaultReps: '45 วิ', defaultRestSec: 45, met: 3.8 },
+  { name: 'Dead Bug', category: 'core', equipment: ['bodyweight'], defaultSets: 3, defaultReps: '10 / ข้าง', defaultRestSec: 45, met: 3.5 },
+  { name: 'Hanging / Lying Leg Raise', category: 'core', equipment: ['full_gym', 'bodyweight'], defaultSets: 3, defaultReps: '12–15', defaultRestSec: 45, met: 4.2 },
+  { name: 'Russian Twist', category: 'core', equipment: ['bodyweight', 'dumbbell_home', 'kettlebell'], defaultSets: 3, defaultReps: '20', defaultRestSec: 45, met: 4.0 },
+
+  // Cardio
+  { name: 'Treadmill Incline Walk', category: 'cardio', equipment: ['cardio_only', 'full_gym', 'commercial_basic'], defaultSets: 1, defaultReps: '25 นาที', defaultRestSec: 0, met: 6.0 },
+  { name: 'Easy Jogging (ลู่วิ่ง)', category: 'cardio', equipment: ['cardio_only', 'full_gym', 'commercial_basic'], defaultSets: 1, defaultReps: '20 นาที', defaultRestSec: 0, met: 7.5 },
+  { name: 'Stationary Bike Zone 2', category: 'cardio', equipment: ['cardio_only', 'full_gym', 'commercial_basic'], defaultSets: 1, defaultReps: '25 นาที', defaultRestSec: 0, met: 6.5 },
+  { name: 'Elliptical Moderate Pace', category: 'cardio', equipment: ['cardio_only', 'full_gym', 'commercial_basic'], defaultSets: 1, defaultReps: '20 นาที', defaultRestSec: 0, met: 5.5 },
+  { name: 'Jump Rope Intervals', category: 'cardio', equipment: ['cardio_only', 'bodyweight'], defaultSets: 1, defaultReps: '15 นาที', defaultRestSec: 0, met: 9.0 },
+];
+
+/**
+ * Estimates calories burned using MET × bodyWeightKg × durationHours.
+ */
+export function estimateExerciseCalories(
+  exerciseName: string,
+  sets: number,
+  reps: string,
+  restSec: number,
+  bodyWeightKg: number | null,
+): number {
+  const bw = bodyWeightKg && bodyWeightKg > 30 ? bodyWeightKg : 65;
+  const n = exerciseName.toLowerCase();
+
+  // Try exact/partial library match for MET
+  const libMatch = EXERCISE_LIBRARY.find(
+    (item) => n.includes(item.name.toLowerCase()) || item.name.toLowerCase().includes(n),
+  );
+
+  let met = libMatch?.met ?? 4.8;
+  if (!libMatch) {
+    if (n.includes('jog') || n.includes('run') || n.includes('jump rope')) met = 8.0;
+    else if (n.includes('bike') || n.includes('walk') || n.includes('cardio') || n.includes('elliptical') || n.includes('rowing')) met = 6.0;
+    else if (n.includes('squat') || n.includes('deadlift') || n.includes('lunge') || n.includes('swing')) met = 5.8;
+    else if (n.includes('plank') || n.includes('bug') || n.includes('bird dog')) met = 3.6;
+  }
+
+  let totalMinutes: number;
+  const minMatch = reps.match(/(\d+)\s*นาที/);
+  if (minMatch) {
+    totalMinutes = Number(minMatch[1]) * Math.max(1, sets);
+  } else {
+    const secMatch = reps.match(/(\d+)(?:\s*[–-]\s*(\d+))?\s*วิ/);
+    const activeSecPerSet = secMatch ? Number(secMatch[2] ?? secMatch[1]) : 45;
+    const totalSec = Math.max(1, sets) * (activeSecPerSet + Math.max(0, restSec));
+    totalMinutes = Math.max(2, totalSec / 60);
+  }
+
+  // Weight-training active + rest effective factor (MET already averages rest periods lightly)
+  const kcal = met * bw * (totalMinutes / 60) * (minMatch ? 1 : 0.78);
+  return Math.max(5, Math.round(kcal));
+}
+
+export function estimateWorkoutCalories(
+  exercises: Pick<WorkoutExercise, 'exercise_name' | 'sets' | 'reps' | 'rest_sec'>[],
+  bodyWeightKg: number | null,
+): number {
+  return exercises.reduce(
+    (sum, ex) =>
+      sum + estimateExerciseCalories(ex.exercise_name, ex.sets, ex.reps, ex.rest_sec, bodyWeightKg),
+    0,
+  );
+}
 
 export const MUSCLE_LABELS_TH: Record<MuscleGroup, string> = {
   chest: 'หน้าอก',
