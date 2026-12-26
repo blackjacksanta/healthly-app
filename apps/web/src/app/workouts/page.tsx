@@ -171,15 +171,15 @@ export default function WorkoutsPage() {
   return (
     <div className="space-y-6">
       {/* Trainer Header */}
-      <section className="flex flex-col gap-4 rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 p-6 text-white shadow-lg shadow-emerald-900/10 sm:flex-row sm:items-center sm:justify-between">
+      <section className="card-surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <span className="inline-flex rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-semibold backdrop-blur">
-            ✨ Online Trainer Designer
-          </span>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight">
-            ตารางซ้อม &amp; อาหาร ({activeMode.name})
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            แผนฝึกและโภชนาการ
+          </p>
+          <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-zinc-950">
+            {activeMode.name}
           </h1>
-          <p className="mt-1 text-xs text-emerald-50">
+          <p className="mt-1 text-xs tabular-nums text-zinc-500">
             {activeMode.goal_type.toUpperCase()} · {activeMode.workout_days_per_week} วัน/สัปดาห์ ·{' '}
             {activeMode.session_duration_min} นาที ·{' '}
             {EQUIPMENT_LABEL_MAP[activeMode.equipment_level] ?? activeMode.equipment_level} ·{' '}
@@ -191,9 +191,9 @@ export default function WorkoutsPage() {
           type="button"
           disabled={generating}
           onClick={handleGeneratePlan}
-          className="shrink-0 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-emerald-700 shadow-sm transition hover:scale-[1.02] hover:bg-emerald-50 disabled:opacity-60"
+          className="btn-primary shrink-0 text-xs"
         >
-          {generating ? 'กำลังออกแบบแผน...' : '✨ ออกแบบตารางซ้อม & อาหารใหม่'}
+          {generating ? 'กำลังสร้างแผน...' : 'สร้างตารางฝึกและอาหารใหม่'}
         </button>
       </section>
 
@@ -219,7 +219,7 @@ export default function WorkoutsPage() {
         {workouts.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
             ยังไม่มีตารางฝึกในโหมดนี้ กดปุ่ม{' '}
-            <strong>&ldquo;✨ ออกแบบตารางซ้อม &amp; อาหารใหม่&rdquo;</strong> ด้านบนเพื่อให้ระบบสร้างให้ตามอุปกรณ์และอาการบาดเจ็บของคุณทันทีครับ
+            <strong>&ldquo;สร้างตารางฝึกและอาหารใหม่&rdquo;</strong> ด้านบนเพื่อจัดแผนตามอุปกรณ์และอาการบาดเจ็บของคุณ
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">

@@ -2,7 +2,9 @@
 
 import type { MealRebalanceResult, PlanMode, UserSummary } from '@healthy/shared-types';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { IconCheck, IconPin } from '@/components/Icons';
 import { LazyLoginBanner } from '@/components/LazyLoginBanner';
 import { type DashboardResponse, webApi } from '@/lib/api';
 
@@ -31,8 +33,8 @@ function CalorieRing({ consumed, target }: { consumed: number; target: number })
           r={radius}
           fill="none"
           stroke="currentColor"
-          strokeWidth="12"
-          className="text-slate-100"
+          strokeWidth="10"
+          className="text-zinc-100"
         />
         <circle
           cx="70"
@@ -40,21 +42,21 @@ function CalorieRing({ consumed, target }: { consumed: number; target: number })
           r={radius}
           fill="none"
           stroke="currentColor"
-          strokeWidth="12"
-          strokeLinecap="round"
+          strokeWidth="10"
+          strokeLinecap="butt"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          className={`transition-all duration-700 ${isOver ? 'text-rose-500' : 'text-emerald-500'}`}
+          className={`transition-all duration-500 ${isOver ? 'text-red-600' : 'text-teal-700'}`}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[10px] font-medium text-slate-500">
+        <span className="text-[11px] font-medium text-zinc-500">
           {isOver ? 'เกินเป้า' : 'คงเหลือ'}
         </span>
-        <span className="text-2xl font-extrabold tracking-tight text-slate-900">
+        <span className="text-2xl font-semibold tabular-nums tracking-tight text-zinc-950">
           {isOver ? (consumed - target).toLocaleString() : remaining.toLocaleString()}
         </span>
-        <span className="text-[10px] font-medium text-slate-400">kcal</span>
+        <span className="text-[11px] text-zinc-400">kcal</span>
       </div>
     </div>
   );
@@ -64,44 +66,34 @@ function MacroBar({
   label,
   actual,
   target,
-  colorClass,
-  badgeClass,
+  barClass,
 }: {
   label: string;
   actual: number;
   target: number;
-  colorClass: string;
-  badgeClass: string;
+  barClass: string;
 }) {
   const pct = target > 0 ? Math.min(100, Math.round((actual / target) * 100)) : 0;
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between text-xs">
-        <span className="font-semibold text-slate-700">{label}</span>
-        <div className="flex items-center gap-2">
-          <span className="text-slate-500">
-            <strong className="text-slate-800">{actual}g</strong> / {target}g
-          </span>
-          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${badgeClass}`}>
-            {pct}%
-          </span>
-        </div>
+        <span className="font-medium text-zinc-700">{label}</span>
+        <span className="tabular-nums text-zinc-500">
+          <strong className="font-semibold text-zinc-900">{actual}g</strong> / {target}g ({pct}%)
+        </span>
       </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-        <div
-          className={`h-full rounded-full transition-all duration-500 ${colorClass}`}
-          style={{ width: `${pct}%` }}
-        />
+      <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+        <div className={`h-full rounded-full transition-all duration-500 ${barClass}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
 }
 
 export default function DashboardPage() {
+  const router = useRouter();
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [allModes, setAllModes] = useState<PlanMode[]>([]);
   const [loading, setLoading] = useState(true);
-  const [authNeeded, setAuthNeeded] = useState(false);
 
   const [pendingMode, setPendingMode] = useState<PlanMode | null>(null);
   const [switchNotice, setSwitchNotice] = useState<string | null>(null);
@@ -118,10 +110,12 @@ export default function DashboardPage() {
       const [dash, modesRes] = await Promise.all([webApi.getDashboard(), webApi.listModes()]);
       setDashboard(dash);
       setAllModes(modesRes.modes);
-      setAuthNeeded(false);
     } catch (err) {
       const status = (err as { status?: number }).status;
-      if (status === 401) setAuthNeeded(true);
+      if (status === 401) {
+        router.replace('/login');
+        return;
+      }
       setDashboard(null);
     } finally {
       setLoading(false);
@@ -138,7 +132,7 @@ export default function DashboardPage() {
     try {
       if (when === 'today') {
         await webApi.activateMode(pendingMode.id);
-        setSwitchNotice(`สลับไปใช้โหมด "${pendingMode.name}" มีผลตั้งแต่วันนี้เรียบร้อยแล้ว`);
+        setSwitchNotice(`สลับไปใช้โหมด "${pendingMode.name}" มีผลตั้งแต่วันนี้แล้ว`);
         await loadData();
       } else {
         const nextMonday = getNextMondayIso();
@@ -190,69 +184,15 @@ export default function DashboardPage() {
     await loadData();
   }
 
-  if (loading) {
+  if (loading || !dashboard) {
     return (
       <div className="space-y-4">
-        <div className="h-28 animate-pulse rounded-3xl bg-slate-200/80" />
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="h-64 animate-pulse rounded-3xl bg-slate-200/80" />
-          <div className="h-64 animate-pulse rounded-3xl bg-slate-200/80" />
+        <div className="h-24 animate-pulse rounded-xl bg-zinc-200/70" />
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="h-64 animate-pulse rounded-xl bg-zinc-200/70" />
+          <div className="h-64 animate-pulse rounded-xl bg-zinc-200/70" />
         </div>
       </div>
-    );
-  }
-
-  if (authNeeded || !dashboard) {
-    return (
-      <section className="mx-auto max-w-3xl overflow-hidden rounded-3xl border border-emerald-200/80 bg-white shadow-lg shadow-emerald-900/5">
-        <div className="bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 px-6 py-12 text-center text-white sm:px-12">
-          <span className="inline-flex rounded-full bg-white/15 px-3.5 py-1 text-xs font-semibold backdrop-blur">
-            ✨ Online Personal Trainer &amp; Nutritionist
-          </span>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            วางแผนการซ้อมและอาหาร
-            <br className="hidden sm:block" /> ที่ยืดหยุ่นตามชีวิตจริง
-          </h1>
-          <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-emerald-50">
-            ออกแบบตารางเวทและมื้ออาหารเฉพาะคุณ คำนวณ BMI เกณฑ์เอเชีย / BMR / TDEE
-            และสลับโหมดได้ทุกสถานการณ์ ทั้งวันทำงานหนักหรือวันเดินทาง
-          </p>
-          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link
-              href="/onboarding"
-              className="rounded-xl bg-white px-7 py-3.5 text-sm font-bold text-emerald-700 shadow-md transition hover:scale-[1.02] hover:bg-emerald-50"
-            >
-              เริ่มออกแบบแผนฟรี 5 ขั้นตอน →
-            </Link>
-          </div>
-        </div>
-
-        <div className="grid gap-4 p-6 sm:grid-cols-3">
-          {[
-            {
-              icon: '💪',
-              title: 'จัดตารางซ้อมอัตโนมัติ',
-              desc: 'เลือกท่าตามอุปกรณ์ 8 แบบ และหลบอาการบาดเจ็บให้',
-            },
-            {
-              icon: '🍱',
-              title: 'คำนวณอาหาร & Rebalance',
-              desc: 'กินนอกแผนก็คำนวณมื้อที่เหลือใหม่ได้ทันที',
-            },
-            {
-              icon: '⚡',
-              title: 'สลับโหมดได้หลายชีวิต',
-              desc: 'Standard / Busy Week / Travel โดยกราฟน้ำหนักต่อเนื่อง',
-            },
-          ].map((item) => (
-            <div key={item.title} className="rounded-2xl bg-slate-50 p-4">
-              <span className="text-xl">{item.icon}</span>
-              <h2 className="mt-2 text-sm font-bold text-slate-900">{item.title}</h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
     );
   }
 
@@ -273,32 +213,29 @@ export default function DashboardPage() {
         }
       />
 
-      {/* Quick Mode Switcher */}
+      {/* Mode Switcher */}
       <section className="card-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-              ⚡ Quick Mode Switcher
+            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              โหมดแผนการปัจจุบัน
             </p>
-            <h1 className="mt-0.5 text-xl font-bold text-slate-900">
+            <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-zinc-950">
               {activeMode ? activeMode.name : 'ยังไม่ได้เลือกโหมด'}
             </h1>
           </div>
           <Link
             href="/modes"
-            className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700"
+            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
           >
-            จัดการโหมดทั้งหมด →
+            จัดการโหมดทั้งหมด
           </Link>
         </div>
 
-        <div className="mt-3.5 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           {switcherModes.length === 0 ? (
-            <Link
-              href="/onboarding"
-              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
-            >
-              + สร้างโหมดแรก
+            <Link href="/onboarding" className="btn-primary text-xs">
+              ตั้งค่าแผนเริ่มต้น
             </Link>
           ) : (
             switcherModes.map((mode) => {
@@ -310,17 +247,15 @@ export default function DashboardPage() {
                   onClick={() => {
                     if (!isActive) setPendingMode(mode);
                   }}
-                  className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                     isActive
-                      ? 'border-emerald-600 bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm shadow-emerald-600/25'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-400 hover:bg-emerald-50'
+                      ? 'border-zinc-900 bg-zinc-900 text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
                   }`}
                 >
-                  <span className="font-semibold">
-                    {mode.is_pinned ? '📌 ' : ''}
-                    {mode.name}
-                  </span>
-                  <span className={`ml-2 ${isActive ? 'text-emerald-100' : 'text-slate-500'}`}>
+                  {mode.is_pinned && <IconPin className="h-3 w-3 opacity-80" />}
+                  <span>{mode.name}</span>
+                  <span className={`tabular-nums ${isActive ? 'text-zinc-300' : 'text-zinc-400'}`}>
                     {mode.target_calories} kcal
                   </span>
                 </button>
@@ -330,23 +265,24 @@ export default function DashboardPage() {
         </div>
 
         {switchNotice && (
-          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800">
-            ✓ {switchNotice}
+          <div className="mt-3 flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900">
+            <IconCheck className="h-3.5 w-3.5 shrink-0" />
+            <span>{switchNotice}</span>
           </div>
         )}
       </section>
 
-      {/* Main Stats Grid */}
+      {/* Main Grid */}
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Calories Ring & Macros */}
+        {/* Nutrition & Macros */}
         <section className="card-surface p-6">
           <div className="flex flex-col items-center gap-6 sm:flex-row">
             <CalorieRing consumed={consumed} target={targetKcal} />
 
             <div className="w-full flex-1 space-y-3.5">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-slate-900">พลังงาน &amp; Macros วันนี้</h2>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                <h2 className="text-sm font-semibold text-zinc-950">พลังงานและสารอาหารวันนี้</h2>
+                <span className="tabular-nums text-xs text-zinc-500">
                   เป้า {targetKcal.toLocaleString()} kcal
                 </span>
               </div>
@@ -355,36 +291,31 @@ export default function DashboardPage() {
                 label="โปรตีน (Protein)"
                 actual={actualP}
                 target={activeMode?.protein_g ?? 0}
-                colorClass="bg-emerald-500"
-                badgeClass="bg-emerald-100 text-emerald-800"
+                barClass="bg-teal-700"
               />
               <MacroBar
-                label="คาร์บ (Carbs)"
+                label="คาร์โบไฮเดรต (Carbs)"
                 actual={actualC}
                 target={activeMode?.carbs_g ?? 0}
-                colorClass="bg-sky-500"
-                badgeClass="bg-sky-100 text-sky-800"
+                barClass="bg-zinc-600"
               />
               <MacroBar
                 label="ไขมัน (Fat)"
                 actual={actualF}
                 target={activeMode?.fat_g ?? 0}
-                colorClass="bg-amber-500"
-                badgeClass="bg-amber-100 text-amber-800"
+                barClass="bg-amber-600"
               />
             </div>
           </div>
 
-          <div className="mt-4 rounded-xl bg-sky-50/70 px-3 py-2 text-[11px] text-sky-900">
-            ℹ️ ความแม่นยำโดยประมาณ: BMR <strong>~80–85%</strong> · TDEE เริ่มต้น{' '}
-            <strong>~75–85%</strong> (ปรับแม่นขึ้นเป็น <strong>90%+</strong> เมื่อบันทึกน้ำหนัก 2–3
-            สัปดาห์)
-          </div>
+          <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-[11px] leading-relaxed text-zinc-600">
+            ค่าประมาณการ: BMR (Mifflin-St Jeor) ~80–85% · TDEE เริ่มต้น ~75–85% และจะปรับแม่นยำขึ้นเป็น
+            90%+ หลังบันทึกน้ำหนักต่อเนื่อง 2–3 สัปดาห์
+          </p>
 
-          {/* Quick Rebalance */}
-          <form onSubmit={handleRebalance} className="mt-5 border-t border-slate-100 pt-4">
-            <p className="text-xs font-semibold text-slate-700">
-              🍽️ กินนอกแผน? คำนวณแคลอรีมื้อที่เหลือใหม่ (Rebalance)
+          <form onSubmit={handleRebalance} className="mt-5 border-t border-zinc-200 pt-4">
+            <p className="text-xs font-medium text-zinc-800">
+              ปรับสมดุลแคลอรีมื้อที่เหลือ (Meal Rebalance)
             </p>
             <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
               <input
@@ -392,8 +323,8 @@ export default function DashboardPage() {
                 min={0}
                 value={consumedKcal}
                 onChange={(e) => setConsumedKcal(e.target.value)}
-                placeholder="กินไปแล้ว (kcal)"
-                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-100"
+                placeholder="รับประทานไปแล้ว (kcal)"
+                className="input-field flex-1 text-xs"
               />
               <input
                 type="number"
@@ -401,85 +332,84 @@ export default function DashboardPage() {
                 value={consumedProtein}
                 onChange={(e) => setConsumedProtein(e.target.value)}
                 placeholder="โปรตีน (g)"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-100 sm:w-28"
+                className="input-field text-xs sm:w-28"
               />
-              <button
-                type="submit"
-                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
-              >
+              <button type="submit" className="btn-primary text-xs">
                 คำนวณ
               </button>
             </div>
-            {rebalanceError && <p className="mt-1.5 text-xs text-rose-600">{rebalanceError}</p>}
+            {rebalanceError && <p className="mt-1.5 text-xs text-red-600">{rebalanceError}</p>}
             {rebalanceResult && (
-              <div className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+              <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-800">
                 {rebalanceResult.is_over_budget
                   ? `เกินงบวันนี้ ${Math.abs(rebalanceResult.calorie_delta)} kcal`
-                  : `เหลือ ${rebalanceResult.remaining_totals.calories} kcal (${rebalanceResult.meals.length} มื้อที่เหลือ)`}
+                  : `คงเหลือ ${rebalanceResult.remaining_totals.calories} kcal (${rebalanceResult.meals.length} มื้อที่เหลือ)`}
               </div>
             )}
           </form>
         </section>
 
-        {/* Today's Workout Queue */}
+        {/* Workout Queue */}
         <section className="card-surface flex flex-col p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                💪 คิวออกกำลังกายวันนี้
+              <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                ตารางฝึกวันนี้
               </p>
-              <h2 className="mt-0.5 text-xl font-bold text-slate-900">
-                {dashboard.today.workout ? dashboard.today.workout.split_name : 'วันพัก / Recovery'}
+              <h2 className="mt-0.5 text-lg font-semibold text-zinc-950">
+                {dashboard.today.workout ? dashboard.today.workout.split_name : 'วันพัก / ฟื้นตัว'}
               </h2>
             </div>
             <button
               type="button"
               onClick={handleToggleWorkoutDone}
-              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                 dashboard.today.log?.workout_completed
-                  ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
-                  : 'border border-slate-300 bg-white text-slate-700 hover:border-emerald-400 hover:text-emerald-700'
+                  ? 'border-teal-700 bg-teal-700 text-white'
+                  : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50'
               }`}
             >
-              {dashboard.today.log?.workout_completed ? '✓ ซ้อมเสร็จแล้ว' : 'เช็คอินซ้อมเสร็จ'}
+              {dashboard.today.log?.workout_completed && <IconCheck className="h-3.5 w-3.5" />}
+              <span>
+                {dashboard.today.log?.workout_completed ? 'บันทึกแล้ว' : 'บันทึกว่าซ้อมเสร็จ'}
+              </span>
             </button>
           </div>
 
           {dashboard.today.workout?.exercises && dashboard.today.workout.exercises.length > 0 ? (
-            <ul className="mt-4 flex-1 divide-y divide-slate-100">
+            <ul className="mt-4 flex-1 divide-y divide-zinc-100">
               {dashboard.today.workout.exercises.map((ex, idx) => (
                 <li key={ex.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="flex items-center gap-3">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-700">
-                      {idx + 1}
+                    <span className="w-5 tabular-nums text-xs font-medium text-zinc-400">
+                      {idx + 1}.
                     </span>
-                    <span className="text-sm font-medium text-slate-800">{ex.exercise_name}</span>
+                    <span className="text-sm text-zinc-900">{ex.exercise_name}</span>
                   </div>
-                  <span className="shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                  <span className="shrink-0 tabular-nums text-xs font-medium text-zinc-500">
                     {ex.sets} × {ex.reps}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <div className="mt-4 flex-1 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-5 text-center text-xs leading-relaxed text-slate-600">
-              วันนี้ไม่มีตารางฝึกในเทมเพลต สามารถไปที่หน้า{' '}
-              <Link href="/workouts" className="font-bold text-emerald-700 underline">
-                ตารางซ้อม &amp; อาหาร
-              </Link>{' '}
-              เพื่อให้เทรนเนอร์ออกแบบตารางให้อัตโนมัติได้ครับ
+            <div className="mt-4 flex-1 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-5 text-center text-xs leading-relaxed text-zinc-600">
+              ยังไม่มีตารางฝึกสำหรับวันนี้ สามารถสร้างแผนอัตโนมัติได้ที่หน้า{' '}
+              <Link href="/workouts" className="font-medium text-teal-800 underline">
+                แผนฝึกและอาหาร
+              </Link>
             </div>
           )}
 
           {dashboard.weekly_review && (
-            <div className="mt-5 rounded-2xl border border-slate-200/80 bg-gradient-to-r from-slate-50 to-emerald-50/40 p-4">
+            <div className="mt-5 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-800">📊 Weekly Review (7 วันล่าสุด)</span>
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-800">
+                <span className="font-semibold text-zinc-800">สรุปผลรอบ 7 วัน</span>
+                <span className="tabular-nums font-medium text-teal-800">
                   Adherence {dashboard.weekly_review.adherence_score}%
                 </span>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-600">
                 {dashboard.weekly_review.summary}
               </p>
             </div>
@@ -487,42 +417,42 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      {/* Mode Switch Confirmation Modal */}
+      {/* Mode Switch Modal */}
       {pendingMode && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
-            <h2 className="text-lg font-bold text-slate-900">
-              เริ่มใช้โหมด &ldquo;{pendingMode.name}&rdquo; เมื่อไหร่?
+          <div className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 shadow-xl">
+            <h2 className="text-base font-semibold text-zinc-950">
+              เริ่มใช้โหมด &ldquo;{pendingMode.name}&rdquo; เมื่อไหร่
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              เป้าหมายใหม่: <strong>{pendingMode.target_calories} kcal</strong> · P
-              {pendingMode.protein_g}/C{pendingMode.carbs_g}/F{pendingMode.fat_g}
+            <p className="mt-1 text-sm tabular-nums text-zinc-600">
+              เป้าหมาย: {pendingMode.target_calories} kcal · P{pendingMode.protein_g}/C
+              {pendingMode.carbs_g}/F{pendingMode.fat_g}
             </p>
             <div className="mt-5 flex flex-col gap-2">
               <button
                 type="button"
                 disabled={switching}
                 onClick={() => handleConfirmSwitch('today')}
-                className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                className="btn-primary w-full"
               >
-                เริ่มใช้วันนี้ทันที
+                เริ่มใช้วันนี้
               </button>
               <button
                 type="button"
                 disabled={switching}
                 onClick={() => handleConfirmSwitch('next_monday')}
-                className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                className="btn-secondary w-full"
               >
                 เริ่มใช้วันจันทร์หน้า ({getNextMondayIso()})
               </button>
               <button
                 type="button"
                 onClick={() => setPendingMode(null)}
-                className="mt-1 w-full rounded-xl px-4 py-2 text-xs text-slate-500 hover:bg-slate-100"
+                className="mt-1 w-full rounded-lg px-4 py-2 text-xs text-zinc-500 hover:bg-zinc-100"
               >
                 ยกเลิก
               </button>

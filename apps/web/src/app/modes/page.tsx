@@ -311,8 +311,8 @@ export default function ModesPage() {
                         </span>
                       )}
                       {mode.is_pinned && (
-                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                          📌 ปักหมุด
+                        <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+                          ปักหมุด
                         </span>
                       )}
                     </div>

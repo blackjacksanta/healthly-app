@@ -47,21 +47,21 @@ export function LazyLoginBanner({ user, onLinked }: LazyLoginBannerProps) {
 
   return (
     <>
-      <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-2 flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm font-semibold text-amber-900">
+          <p className="text-sm font-medium text-zinc-900">
             คุณกำลังใช้งานในโหมด Guest (บันทึกชั่วคราว)
           </p>
-          <p className="text-xs text-amber-800">
-            ผูกบัญชี Google เพื่อเก็บแผนการออกกำลังกาย ตารางอาหาร และประวัติของคุณถาวรข้ามอุปกรณ์
+          <p className="text-xs text-zinc-500">
+            ผูกบัญชี Google หรือ Apple เพื่อสำรองข้อมูลและใช้งานต่อเนื่องข้ามอุปกรณ์
           </p>
         </div>
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+          className="btn-primary shrink-0 text-xs"
         >
-          <span>ผูกบัญชี Google</span>
+          ผูกบัญชีถาวร
         </button>
       </div>
 
