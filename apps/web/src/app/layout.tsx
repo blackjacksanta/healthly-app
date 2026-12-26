@@ -1,31 +1,24 @@
 import type { Metadata } from 'next';
-import { Noto_Sans_Thai, Plus_Jakarta_Sans } from 'next/font/google';
 import { AppShell } from '@/components/AppShell';
 import './globals.css';
 
-const notoSansThai = Noto_Sans_Thai({
-  subsets: ['thai', 'latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-thai',
-  display: 'swap',
-});
-
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
-  variable: '--font-latin',
-  display: 'swap',
-});
-
 export const metadata: Metadata = {
-  title: 'Healthy APP — Online Trainer สำหรับอาหารและการออกกำลังกาย',
-  description: 'วางแผนตารางการออกกำลังกายและตารางอาหารแบบละเอียดและยืดหยุ่น เหมือนมีเทรนเนอร์ส่วนตัวออนไลน์',
+  title: 'Healthy APP — Training & Nutrition Log',
+  description: 'ระบบบันทึกและวางแผนโภชนาการและการฝึกซ้อมส่วนบุคคล',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" className={`${notoSansThai.variable} ${plusJakarta.variable}`}>
-      <body style={{ fontFamily: 'var(--font-thai), var(--font-latin), system-ui, sans-serif' }}>
+    <html lang="th">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body style={{ fontFamily: "'Noto Sans Thai', 'Plus Jakarta Sans', system-ui, sans-serif" }}>
         <AppShell>{children}</AppShell>
       </body>
     </html>
