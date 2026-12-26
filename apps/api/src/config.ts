@@ -10,6 +10,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID_WEB: z.string().optional(),
   GOOGLE_CLIENT_ID_IOS: z.string().optional(),
   APPLE_BUNDLE_ID: z.string().optional(),
+  USDA_API_KEY: z.string().optional(),
   ALLOW_INSECURE_DEV_COOKIES: z.enum(['true', 'false']).optional(),
 });
 
@@ -34,5 +35,6 @@ export const config = {
     (id): id is string => Boolean(id && id.length > 0),
   ),
   appleBundleId: data.APPLE_BUNDLE_ID,
+  usdaApiKey: data.USDA_API_KEY || undefined,
   secureCookies: data.ALLOW_INSECURE_DEV_COOKIES === 'true' ? false : data.NODE_ENV === 'production',
 };

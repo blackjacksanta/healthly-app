@@ -43,6 +43,7 @@ services:
       GOOGLE_CLIENT_ID_WEB: ${GOOGLE_CLIENT_ID_WEB:-}
       GOOGLE_CLIENT_ID_IOS: ${GOOGLE_CLIENT_ID_IOS:-}
       APPLE_BUNDLE_ID: ${APPLE_BUNDLE_ID:-}
+      USDA_API_KEY: ${USDA_API_KEY:-}
     expose:
       - "4000"
     healthcheck:

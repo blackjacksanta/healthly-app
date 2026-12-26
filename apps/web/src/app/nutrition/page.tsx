@@ -3,6 +3,7 @@
 import type { MealRebalanceResult, MealTemplate, PlanMode } from '@healthy/shared-types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { FoodPickerModal } from '@/components/FoodPickerModal';
 import { InfoReferenceButton } from '@/components/InfoReferenceButton';
 import { webApi } from '@/lib/api';
 
@@ -64,16 +65,15 @@ export default function NutritionPage() {
     }
   }
 
-  async function handleSaveMeal(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSaveMeal(patch: {
+    meal_name: string;
+    target_kcal: number;
+    protein_g: number;
+    carbs_g: number;
+    fat_g: number;
+  }) {
     if (!editingMeal) return;
-    await webApi.swapMeal(editingMeal.id, {
-      meal_name: editingMeal.meal_name,
-      target_kcal: editingMeal.target_kcal,
-      protein_g: editingMeal.protein_g,
-      carbs_g: editingMeal.carbs_g,
-      fat_g: editingMeal.fat_g,
-    });
+    await webApi.swapMeal(editingMeal.id, patch);
     setEditingMeal(null);
     setNotice('อัปเดตเมนูอาหารเรียบร้อยแล้ว');
     await loadAll();
@@ -324,74 +324,13 @@ export default function NutritionPage() {
         )}
       </section>
 
-      {/* Swap Meal Modal */}
+      {/* Swap Meal Modal (Hybrid Food Search + Portion Adjuster) */}
       {editingMeal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]">
-          <form
-            onSubmit={handleSaveMeal}
-            className="w-full max-w-sm space-y-3 rounded-xl border border-zinc-200 bg-white p-6 shadow-xl"
-          >
-            <h3 className="text-base font-semibold text-zinc-950">
-              สลับเมนูมื้อที่ {editingMeal.meal_order}
-            </h3>
-            <input
-              required
-              value={editingMeal.meal_name}
-              onChange={(e) => setEditingMeal({ ...editingMeal, meal_name: e.target.value })}
-              className="input-field"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                value={editingMeal.target_kcal}
-                onChange={(e) =>
-                  setEditingMeal({ ...editingMeal, target_kcal: Number(e.target.value) })
-                }
-                placeholder="kcal"
-                className="input-field"
-              />
-              <input
-                type="number"
-                value={editingMeal.protein_g}
-                onChange={(e) =>
-                  setEditingMeal({ ...editingMeal, protein_g: Number(e.target.value) })
-                }
-                placeholder="Protein (g)"
-                className="input-field"
-              />
-              <input
-                type="number"
-                value={editingMeal.carbs_g}
-                onChange={(e) =>
-                  setEditingMeal({ ...editingMeal, carbs_g: Number(e.target.value) })
-                }
-                placeholder="Carbs (g)"
-                className="input-field"
-              />
-              <input
-                type="number"
-                value={editingMeal.fat_g}
-                onChange={(e) =>
-                  setEditingMeal({ ...editingMeal, fat_g: Number(e.target.value) })
-                }
-                placeholder="Fat (g)"
-                className="input-field"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingMeal(null)}
-                className="btn-secondary text-xs"
-              >
-                ยกเลิก
-              </button>
-              <button type="submit" className="btn-primary text-xs">
-                บันทึกเมนู
-              </button>
-            </div>
-          </form>
-        </div>
+        <FoodPickerModal
+          meal={editingMeal}
+          onCancel={() => setEditingMeal(null)}
+          onSave={handleSaveMeal}
+        />
       )}
     </div>
   );

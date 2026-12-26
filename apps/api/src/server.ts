@@ -5,6 +5,7 @@ import { config } from './config.js';
 import { closePool } from './lib/db.js';
 import { runMigrations } from './lib/migrate.js';
 import { authRoutes } from './routes/auth.js';
+import { foodRoutes } from './routes/foods.js';
 import { healthRoutes } from './routes/health.js';
 import { logRoutes } from './routes/logs.js';
 import { modeRoutes } from './routes/modes.js';
@@ -31,6 +32,7 @@ async function bootstrap() {
 
   await app.register(healthRoutes);
   await app.register(publicCatalogRoutes);
+  await app.register(foodRoutes);
   await app.register(authRoutes);
   await app.register(userRoutes);
   await app.register(modeRoutes);

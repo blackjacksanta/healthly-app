@@ -23,6 +23,21 @@ import type {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
+export interface FoodSearchItem {
+  id: string;
+  name: string;
+  name_en: string | null;
+  category: string;
+  kcal_per_100g: number;
+  protein_per_100g: number;
+  carbs_per_100g: number;
+  fat_per_100g: number;
+  serving_label: string;
+  serving_grams: number;
+  source: 'thai_ref' | 'usda' | 'openfoodfacts' | 'custom';
+  external_id: string | null;
+}
+
 export interface DashboardResponse {
   user: UserSummary;
   profile: UserBaseProfile | null;
@@ -199,6 +214,15 @@ export const webApi = {
   deleteExercise: (exerciseId: string) =>
     apiFetch<void>(`/api/exercises/${exerciseId}`, { method: 'DELETE' }),
   listMeals: (modeId: string) => apiFetch<{ meals: MealTemplate[] }>(`/api/modes/${modeId}/meals`),
+  searchFoods: (q: string, source: 'all' | 'local' | 'usda' | 'openfoodfacts' = 'all', limit = 20) =>
+    apiFetch<{
+      query: string;
+      source: string;
+      usda_enabled: boolean;
+      total: number;
+      foods: FoodSearchItem[];
+      warnings: string[];
+    }>(`/api/foods/search?q=${encodeURIComponent(q)}&source=${source}&limit=${limit}`),
   swapMeal: (
     mealId: string,
     payload: Partial<Pick<MealTemplate, 'meal_name' | 'target_kcal' | 'protein_g' | 'carbs_g' | 'fat_g'>>,
