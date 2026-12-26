@@ -1,9 +1,11 @@
 'use client';
 
-import type { MealTemplate, PlanMode, WorkoutExercise, WorkoutTemplate } from '@healthy/shared-types';
+import type { PlanMode, WorkoutExercise, WorkoutTemplate } from '@healthy/shared-types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { MuscleDiagram } from '@/components/MuscleDiagram';
 import { webApi } from '@/lib/api';
+import { MUSCLE_LABELS_TH, getExerciseInsight } from '@/lib/exerciseMeta';
 import { EQUIPMENT_LABEL_MAP } from '@/lib/options';
 
 const DAY_NAMES: Record<number, string> = {
@@ -18,25 +20,21 @@ const DAY_NAMES: Record<number, string> = {
 
 export default function WorkoutsPage() {
   const [activeMode, setActiveMode] = useState<PlanMode | null>(null);
+  const [bodyWeightKg, setBodyWeightKg] = useState<number | null>(null);
   const [workouts, setWorkouts] = useState<WorkoutTemplate[]>([]);
-  const [meals, setMeals] = useState<MealTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Add exercise state
   const [addingForTemplate, setAddingForTemplate] = useState<string | null>(null);
   const [newExName, setNewExName] = useState('');
   const [newExSets, setNewExSets] = useState('3');
   const [newExReps, setNewExReps] = useState('10–12');
   const [newExRest, setNewExRest] = useState('60');
 
-  // Edit exercise state
   const [editingEx, setEditingEx] = useState<WorkoutExercise | null>(null);
-
-  // Edit meal state
-  const [editingMeal, setEditingMeal] = useState<MealTemplate | null>(null);
+  const [detailEx, setDetailEx] = useState<WorkoutExercise | null>(null);
 
   async function loadAll() {
     setLoading(true);
@@ -44,16 +42,12 @@ export default function WorkoutsPage() {
     try {
       const dash = await webApi.getDashboard();
       setActiveMode(dash.active_mode);
+      setBodyWeightKg(dash.profile?.current_weight_kg ?? null);
       if (dash.active_mode) {
-        const [wtRes, mealRes] = await Promise.all([
-          webApi.listWorkouts(dash.active_mode.id),
-          webApi.listMeals(dash.active_mode.id),
-        ]);
+        const wtRes = await webApi.listWorkouts(dash.active_mode.id);
         setWorkouts(wtRes.workouts);
-        setMeals(mealRes.meals);
       } else {
         setWorkouts([]);
-        setMeals([]);
       }
     } catch (err) {
       setError(
@@ -75,12 +69,10 @@ export default function WorkoutsPage() {
     setError(null);
     try {
       const res = await webApi.generateModePlan(activeMode.id);
-      setNotice(
-        `ออกแบบแผนใหม่ให้เรียบร้อยแล้ว: ตารางซ้อม ${res.workouts_created} วัน และแผนอาหาร ${res.meals_created} มื้อ`,
-      );
+      setNotice(`สร้างโปรแกรมฝึกใหม่เรียบร้อยแล้ว (${res.workouts_created} วัน/สัปดาห์)`);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ออกแบบแผนไม่สำเร็จ');
+      setError(err instanceof Error ? err.message : 'สร้างโปรแกรมฝึกไม่สำเร็จ');
     } finally {
       setGenerating(false);
     }
@@ -88,7 +80,7 @@ export default function WorkoutsPage() {
 
   async function handleReschedule(templateId: string, dayOfWeek: number) {
     await webApi.rescheduleWorkout(templateId, dayOfWeek);
-    setNotice(`เลื่อนวันซ้อมไปเป็นวัน${DAY_NAMES[dayOfWeek]}แล้ว`);
+    setNotice(`เลื่อนวันฝึกไปเป็นวัน${DAY_NAMES[dayOfWeek]}แล้ว`);
     await loadAll();
   }
 
@@ -127,42 +119,24 @@ export default function WorkoutsPage() {
     await loadAll();
   }
 
-  async function handleSaveMeal(e: React.FormEvent) {
-    e.preventDefault();
-    if (!editingMeal) return;
-    await webApi.swapMeal(editingMeal.id, {
-      meal_name: editingMeal.meal_name,
-      target_kcal: editingMeal.target_kcal,
-      protein_g: editingMeal.protein_g,
-      carbs_g: editingMeal.carbs_g,
-      fat_g: editingMeal.fat_g,
-    });
-    setEditingMeal(null);
-    setNotice('อัปเดตเมนูอาหารแล้ว');
-    await loadAll();
-  }
-
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="h-24 animate-pulse rounded-2xl bg-slate-200" />
-        <div className="h-56 animate-pulse rounded-2xl bg-slate-200" />
+        <div className="h-24 animate-pulse rounded-xl bg-zinc-200/70" />
+        <div className="h-56 animate-pulse rounded-xl bg-zinc-200/70" />
       </div>
     );
   }
 
   if (!activeMode) {
     return (
-      <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-        <h1 className="text-2xl font-bold text-slate-900">ยังไม่มีโหมดแผนการที่เปิดใช้งาน</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          กรุณาตั้งค่าข้อมูลร่างกายและเป้าหมายผ่าน Onboarding เพื่อให้เทรนเนอร์ออกแบบตารางซ้อมและอาหารให้ครับ
+      <div className="mx-auto max-w-xl rounded-xl border border-zinc-200 bg-white p-8 text-center">
+        <h1 className="text-xl font-semibold text-zinc-950">ยังไม่มีโหมดแผนการที่เปิดใช้งาน</h1>
+        <p className="mt-2 text-sm text-zinc-500">
+          กรุณาตั้งค่าข้อมูลร่างกายและเป้าหมายผ่านหน้า Onboarding ก่อนสร้างโปรแกรมฝึก
         </p>
-        <Link
-          href="/onboarding"
-          className="mt-5 inline-block rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
-        >
-          ไปหน้า Onboarding
+        <Link href="/onboarding" className="btn-primary mt-5">
+          ไปหน้าประเมินเริ่มต้น
         </Link>
       </div>
     );
@@ -170,11 +144,10 @@ export default function WorkoutsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Trainer Header */}
       <section className="card-surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-            แผนฝึกและโภชนาการ
+            โปรแกรมออกกำลังกาย
           </p>
           <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-zinc-950">
             {activeMode.name}
@@ -182,8 +155,8 @@ export default function WorkoutsPage() {
           <p className="mt-1 text-xs tabular-nums text-zinc-500">
             {activeMode.goal_type.toUpperCase()} · {activeMode.workout_days_per_week} วัน/สัปดาห์ ·{' '}
             {activeMode.session_duration_min} นาที ·{' '}
-            {EQUIPMENT_LABEL_MAP[activeMode.equipment_level] ?? activeMode.equipment_level} ·{' '}
-            {activeMode.target_calories} kcal
+            {EQUIPMENT_LABEL_MAP[activeMode.equipment_level] ?? activeMode.equipment_level}
+            {bodyWeightKg ? ` · คำนวณน้ำหนักจาก ${bodyWeightKg} kg` : ''}
           </p>
         </div>
 
@@ -193,156 +166,184 @@ export default function WorkoutsPage() {
           onClick={handleGeneratePlan}
           className="btn-primary shrink-0 text-xs"
         >
-          {generating ? 'กำลังสร้างแผน...' : 'สร้างตารางฝึกและอาหารใหม่'}
+          {generating ? 'กำลังสร้างโปรแกรม...' : 'สร้างโปรแกรมฝึกใหม่'}
         </button>
       </section>
 
       {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+        <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-medium text-teal-900">
           {notice}
         </div>
       )}
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
           {error}
         </div>
       )}
 
-      {/* Weekly Workout Plan */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">
-            ตารางออกกำลังกายรายสัปดาห์ ({workouts.length} วัน)
-          </h2>
+      {workouts.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-500">
+          ยังไม่มีตารางฝึกในโหมดนี้ กดปุ่ม &ldquo;สร้างโปรแกรมฝึกใหม่&rdquo; ด้านบนเพื่อจัดแผนตามอุปกรณ์และอาการบาดเจ็บของคุณ
         </div>
-
-        {workouts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-            ยังไม่มีตารางฝึกในโหมดนี้ กดปุ่ม{' '}
-            <strong>&ldquo;สร้างตารางฝึกและอาหารใหม่&rdquo;</strong> ด้านบนเพื่อจัดแผนตามอุปกรณ์และอาการบาดเจ็บของคุณ
-          </div>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {workouts.map((wt) => (
-              <article
-                key={wt.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-emerald-700">
-                      วัน{DAY_NAMES[wt.day_of_week] ?? wt.day_of_week}
-                    </p>
-                    <h3 className="text-base font-bold text-slate-900">{wt.split_name}</h3>
-                  </div>
-                  <select
-                    aria-label="เลื่อนวันซ้อม"
-                    value={wt.day_of_week}
-                    onChange={(e) => handleReschedule(wt.id, Number(e.target.value))}
-                    className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700"
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                      <option key={d} value={d}>
-                        ย้ายไปวัน{DAY_NAMES[d]}
-                      </option>
-                    ))}
-                  </select>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2">
+          {workouts.map((wt) => (
+            <article key={wt.id} className="card-surface p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+                <div>
+                  <p className="text-[11px] font-medium text-teal-800">
+                    วัน{DAY_NAMES[wt.day_of_week] ?? wt.day_of_week}
+                  </p>
+                  <h2 className="text-base font-semibold text-zinc-950">{wt.split_name}</h2>
                 </div>
+                <select
+                  aria-label="เลื่อนวันซ้อม"
+                  value={wt.day_of_week}
+                  onChange={(e) => handleReschedule(wt.id, Number(e.target.value))}
+                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs text-zinc-700"
+                >
+                  {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                    <option key={d} value={d}>
+                      ย้ายไปวัน{DAY_NAMES[d]}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                <ul className="mt-4 divide-y divide-slate-100">
-                  {(wt.exercises ?? []).map((ex) => (
-                    <li key={ex.id} className="flex items-center justify-between gap-2 py-2.5">
-                      <div>
-                        <p className="text-sm font-medium text-slate-800">{ex.exercise_name}</p>
-                        <p className="text-xs text-slate-500">
-                          {ex.sets} เซต × {ex.reps} · พัก {ex.rest_sec}วิ
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 gap-1">
+              <ul className="mt-3 divide-y divide-zinc-100">
+                {(wt.exercises ?? []).map((ex) => {
+                  const insight = getExerciseInsight(ex.exercise_name, bodyWeightKg);
+                  return (
+                    <li key={ex.id} className="flex items-start justify-between gap-3 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setDetailEx(ex)}
+                        className="flex flex-1 items-start gap-3 text-left transition hover:opacity-85"
+                      >
+                        <div className="shrink-0 rounded-lg border border-zinc-200 bg-zinc-50 p-1">
+                          <MuscleDiagram muscles={insight.muscles} compact />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-zinc-900">{ex.exercise_name}</p>
+                          <p className="mt-0.5 text-xs tabular-nums text-zinc-500">
+                            {ex.sets} เซต × {ex.reps} · พัก {ex.rest_sec}วิ
+                          </p>
+                          <p className="mt-1 text-xs font-medium text-teal-800">
+                            น้ำหนักแนะนำ: {insight.weight_range}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-zinc-400">
+                            กล้ามเนื้อ: {insight.muscles.map((m) => MUSCLE_LABELS_TH[m]).join(', ')}
+                          </p>
+                        </div>
+                      </button>
+
+                      <div className="flex shrink-0 flex-col gap-1">
                         <button
                           type="button"
                           onClick={() => setEditingEx(ex)}
-                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                          className="rounded-md border border-zinc-200 px-2 py-1 text-[11px] text-zinc-600 hover:bg-zinc-50"
                         >
                           แก้/สลับ
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteExercise(ex.id)}
-                          className="rounded-lg px-2 py-1 text-xs text-rose-600 hover:bg-rose-50"
+                          className="rounded-md px-2 py-1 text-[11px] text-red-600 hover:bg-red-50"
                         >
                           ลบ
                         </button>
                       </div>
                     </li>
-                  ))}
-                </ul>
+                  );
+                })}
+              </ul>
 
-                <button
-                  type="button"
-                  onClick={() => setAddingForTemplate(wt.id)}
-                  className="mt-3 w-full rounded-xl border border-dashed border-slate-300 py-2 text-xs font-semibold text-slate-600 hover:border-emerald-400 hover:text-emerald-700"
-                >
-                  + เพิ่มท่าฝึกในวันนี้
-                </button>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Meal Plan */}
-      <section className="space-y-4">
-        <h2 className="text-lg font-bold text-slate-900">
-          แผนอาหารประจำวัน ({meals.length} มื้อ)
-        </h2>
-
-        {meals.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-            ยังไม่มีแผนอาหาร กดปุ่มออกแบบด้านบนเพื่อสร้างมื้ออาหารตามเป้าแคลอรีและข้อจำกัดการกินของคุณ
-          </div>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {meals.map((meal) => (
-              <div
-                key={meal.id}
-                className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+              <button
+                type="button"
+                onClick={() => setAddingForTemplate(wt.id)}
+                className="mt-3 w-full rounded-lg border border-dashed border-zinc-300 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-500 hover:text-zinc-900"
               >
+                + เพิ่มท่าฝึกในวันนี้
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* Muscle Anatomy Detail Modal */}
+      {detailEx && (() => {
+        const insight = getExerciseInsight(detailEx.exercise_name, bodyWeightKg);
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]"
+            onClick={() => setDetailEx(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-6 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500">มื้อที่ {meal.meal_order}</p>
-                  <p className="mt-0.5 text-sm font-bold text-slate-900">{meal.meal_name}</p>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {meal.target_kcal} kcal · P {meal.protein_g}g · C {meal.carbs_g}g · F{' '}
-                    {meal.fat_g}g
+                  <h3 className="text-lg font-semibold text-zinc-950">{detailEx.exercise_name}</h3>
+                  <p className="mt-0.5 text-xs tabular-nums text-zinc-500">
+                    {detailEx.sets} เซต × {detailEx.reps} · พัก {detailEx.rest_sec} วินาที
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setEditingMeal(meal)}
-                  className="shrink-0 rounded-lg border border-emerald-600 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                  onClick={() => setDetailEx(null)}
+                  className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100"
+                  aria-label="ปิด"
                 >
-                  สลับเมนู
+                  ✕
                 </button>
               </div>
-            ))}
+
+              <div className="my-5 flex justify-center rounded-lg border border-zinc-200 bg-zinc-50 py-5">
+                <MuscleDiagram muscles={insight.muscles} />
+              </div>
+
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center justify-between rounded-lg border border-zinc-200 px-3.5 py-2.5">
+                  <span className="text-zinc-600">ช่วงน้ำหนักแนะนำ</span>
+                  <span className="font-semibold text-teal-800">{insight.weight_range}</span>
+                </div>
+                <div className="rounded-lg border border-zinc-200 px-3.5 py-2.5">
+                  <p className="text-xs text-zinc-500">กล้ามเนื้อหลักที่ใช้งาน</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {insight.muscles.map((m) => (
+                      <span
+                        key={m}
+                        className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-900"
+                      >
+                        {MUSCLE_LABELS_TH[m]}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <p className="pt-1 text-[11px] leading-relaxed text-zinc-400">
+                  * ช่วงน้ำหนักเป็นค่าเริ่มต้นโดยประมาณจากน้ำหนักตัวของคุณ ปรับเพิ่ม/ลดให้จบเซตที่ความหนัก RPE 7–8.5 โดยยังรักษาฟอร์มที่ถูกต้อง
+                </p>
+              </div>
+            </div>
           </div>
-        )}
-      </section>
+        );
+      })()}
 
       {/* Add Exercise Modal */}
       {addingForTemplate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]">
           <form
             onSubmit={handleAddExercise}
-            className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-6 shadow-xl"
+            className="w-full max-w-sm space-y-3 rounded-xl border border-zinc-200 bg-white p-6 shadow-xl"
           >
-            <h3 className="text-lg font-bold text-slate-900">เพิ่มท่าออกกำลังกาย</h3>
+            <h3 className="text-base font-semibold text-zinc-950">เพิ่มท่าออกกำลังกาย</h3>
             <input
               required
               value={newExName}
               onChange={(e) => setNewExName(e.target.value)}
               placeholder="ชื่อท่า เช่น Dumbbell Incline Press"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="input-field"
             />
             <div className="grid grid-cols-3 gap-2">
               <input
@@ -350,34 +351,31 @@ export default function WorkoutsPage() {
                 value={newExSets}
                 onChange={(e) => setNewExSets(e.target.value)}
                 placeholder="เซต"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="input-field"
               />
               <input
                 value={newExReps}
                 onChange={(e) => setNewExReps(e.target.value)}
                 placeholder="ครั้ง"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="input-field"
               />
               <input
                 type="number"
                 value={newExRest}
                 onChange={(e) => setNewExRest(e.target.value)}
                 placeholder="พัก(วิ)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="input-field"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setAddingForTemplate(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm"
+                className="btn-secondary text-xs"
               >
                 ยกเลิก
               </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
-              >
+              <button type="submit" className="btn-primary text-xs">
                 เพิ่มท่า
               </button>
             </div>
@@ -387,121 +385,47 @@ export default function WorkoutsPage() {
 
       {/* Edit Exercise Modal */}
       {editingEx && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]">
           <form
             onSubmit={handleSaveExercise}
-            className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-6 shadow-xl"
+            className="w-full max-w-sm space-y-3 rounded-xl border border-zinc-200 bg-white p-6 shadow-xl"
           >
-            <h3 className="text-lg font-bold text-slate-900">แก้ไข / สลับท่าฝึก</h3>
+            <h3 className="text-base font-semibold text-zinc-950">แก้ไข / สลับท่าฝึก</h3>
             <input
               required
               value={editingEx.exercise_name}
               onChange={(e) => setEditingEx({ ...editingEx, exercise_name: e.target.value })}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="input-field"
             />
             <div className="grid grid-cols-3 gap-2">
               <input
                 type="number"
                 value={editingEx.sets}
                 onChange={(e) => setEditingEx({ ...editingEx, sets: Number(e.target.value) })}
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="input-field"
               />
               <input
                 value={editingEx.reps}
                 onChange={(e) => setEditingEx({ ...editingEx, reps: e.target.value })}
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="input-field"
               />
               <input
                 type="number"
                 value={editingEx.rest_sec}
                 onChange={(e) => setEditingEx({ ...editingEx, rest_sec: Number(e.target.value) })}
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="input-field"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setEditingEx(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm"
+                className="btn-secondary text-xs"
               >
                 ยกเลิก
               </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
-              >
+              <button type="submit" className="btn-primary text-xs">
                 บันทึก
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Edit / Swap Meal Modal */}
-      {editingMeal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <form
-            onSubmit={handleSaveMeal}
-            className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-6 shadow-xl"
-          >
-            <h3 className="text-lg font-bold text-slate-900">สลับเมนูมื้อที่ {editingMeal.meal_order}</h3>
-            <input
-              required
-              value={editingMeal.meal_name}
-              onChange={(e) => setEditingMeal({ ...editingMeal, meal_name: e.target.value })}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                value={editingMeal.target_kcal}
-                onChange={(e) =>
-                  setEditingMeal({ ...editingMeal, target_kcal: Number(e.target.value) })
-                }
-                placeholder="kcal"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                type="number"
-                value={editingMeal.protein_g}
-                onChange={(e) =>
-                  setEditingMeal({ ...editingMeal, protein_g: Number(e.target.value) })
-                }
-                placeholder="Protein (g)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                type="number"
-                value={editingMeal.carbs_g}
-                onChange={(e) =>
-                  setEditingMeal({ ...editingMeal, carbs_g: Number(e.target.value) })
-                }
-                placeholder="Carbs (g)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                type="number"
-                value={editingMeal.fat_g}
-                onChange={(e) =>
-                  setEditingMeal({ ...editingMeal, fat_g: Number(e.target.value) })
-                }
-                placeholder="Fat (g)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingMeal(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm"
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
-              >
-                บันทึกเมนู
               </button>
             </div>
           </form>

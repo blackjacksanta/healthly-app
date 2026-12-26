@@ -320,15 +320,16 @@ export default function SettingsPage() {
       </section>
 
       {/* Danger Zone */}
-      <section className="rounded-2xl border border-rose-200 bg-rose-50 p-6">
-        <h2 className="text-lg font-bold text-rose-900">ลบบัญชีถาวร (Delete Account)</h2>
-        <p className="mt-1 text-sm text-rose-800">
-          การลบบัญชีจะลบข้อมูลทั้งหมด (Cascade) ออกจากฐานข้อมูลทันทีและไม่สามารถกู้คืนได้
+      <section className="rounded-xl border border-zinc-200 bg-white p-6">
+        <h2 className="text-base font-semibold text-zinc-950">ลบบัญชีถาวร (PDPA &amp; App Store)</h2>
+        <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+          จำเป็นตามกฎหมาย PDPA (สิทธิในการขอลบข้อมูล) และข้อกำหนด Apple App Store Guideline 5.1.1(v)
+          สำหรับแอปที่มีการสร้างบัญชี หากต้องการลบเฉพาะแผนการฝึกหรืออาหาร สามารถไปลบได้ที่หน้าโหมดแผนการ
         </p>
         <button
           type="button"
           onClick={() => setConfirmDeleteOpen(true)}
-          className="mt-4 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+          className="mt-4 rounded-lg border border-red-300 bg-white px-4 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50"
         >
           ลบบัญชีและข้อมูลทั้งหมด
         </button>

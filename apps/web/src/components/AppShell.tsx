@@ -9,15 +9,15 @@ import {
   IconHome,
   IconLayers,
   IconSettings,
-  IconUser,
+  IconUtensils,
 } from '@/components/Icons';
 import { webApi } from '@/lib/api';
 
 const NAV_ITEMS = [
   { href: '/', label: 'ภาพรวม', short: 'ภาพรวม', Icon: IconHome },
-  { href: '/workouts', label: 'แผนฝึกและอาหาร', short: 'แผนฝึก', Icon: IconDumbbell },
+  { href: '/workouts', label: 'โปรแกรมฝึก', short: 'ฝึกซ้อม', Icon: IconDumbbell },
+  { href: '/nutrition', label: 'แผนอาหาร', short: 'อาหาร', Icon: IconUtensils },
   { href: '/modes', label: 'โหมดแผนการ', short: 'โหมด', Icon: IconLayers },
-  { href: '/onboarding', label: 'ประเมินร่างกาย', short: 'ประเมิน', Icon: IconUser },
   { href: '/settings', label: 'ตั้งค่า', short: 'ตั้งค่า', Icon: IconSettings },
 ];
 
