@@ -49,8 +49,30 @@ function mapFood(row: FoodRow): FoodItem {
   };
 }
 
+/**
+ * Normalize common Thai spelling variants so typos like "กระเพรา" still match "กะเพรา".
+ */
+export function normalizeThaiFoodText(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replaceAll('กระเพรา', 'กะเพรา')
+    .replaceAll('ผัดกระเพรา', 'กะเพรา')
+    .replaceAll('โยเกิต', 'โยเกิร์ต')
+    .replaceAll('อโวคาโด', 'อะโวคาโด')
+    .replaceAll('อัลม่อน', 'อัลมอนด์')
+    .replaceAll('อัลมอน', 'อัลมอนด์')
+    .replaceAll('แอปเปิล', 'แอปเปิ้ล')
+    .replaceAll('แซลม่อน', 'แซลมอน')
+    .replaceAll('ก้วยเตี๋ยว', 'ก๋วยเตี๋ยว')
+    .replaceAll('ก๊วยเตี๋ยว', 'ก๋วยเตี๋ยว')
+    .replaceAll('ไส้กรอก', 'ไส้กรอก')
+    .replace(/\s+/g, ' ');
+}
+
 export async function searchLocalFoods(q: string, limit = 30): Promise<FoodItem[]> {
-  if (!q) {
+  const normalized = normalizeThaiFoodText(q);
+  if (!normalized) {
     const res = await query<FoodRow>(
       `SELECT id, name, name_en, category, kcal_per_100g, protein_per_100g, carbs_per_100g,
               fat_per_100g, serving_label, serving_grams, source, external_id
@@ -62,15 +84,28 @@ export async function searchLocalFoods(q: string, limit = 30): Promise<FoodItem[
     return res.rows.map(mapFood);
   }
 
-  const pattern = `%${q}%`;
+  const tokens = normalized.split(' ').filter((t) => t.length > 0).slice(0, 5);
+  const fullPattern = `%${normalized}%`;
+  const tokenPatterns = tokens.map((t) => `%${t}%`);
+
+  // Strictly parameterized query: matches full phrase OR any search token, ranked by relevance.
   const res = await query<FoodRow>(
     `SELECT id, name, name_en, category, kcal_per_100g, protein_per_100g, carbs_per_100g,
             fat_per_100g, serving_label, serving_grams, source, external_id
      FROM foods
-     WHERE name ILIKE $1 OR COALESCE(name_en, '') ILIKE $1 OR category ILIKE $1
-     ORDER BY name ASC
-     LIMIT $2`,
-    [pattern, limit],
+     WHERE name ILIKE $1
+        OR COALESCE(name_en, '') ILIKE $1
+        OR name ILIKE ANY($2::text[])
+        OR COALESCE(name_en, '') ILIKE ANY($2::text[])
+        OR category ILIKE ANY($2::text[])
+     ORDER BY
+       CASE
+         WHEN name ILIKE $1 OR COALESCE(name_en, '') ILIKE $1 THEN 0
+         ELSE 1
+       END ASC,
+       name ASC
+     LIMIT $3`,
+    [fullPattern, tokenPatterns, limit],
   );
   return res.rows.map(mapFood);
 }

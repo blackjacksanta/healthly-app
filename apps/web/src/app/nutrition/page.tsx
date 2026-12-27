@@ -116,6 +116,9 @@ export default function NutritionPage() {
   const [searchSource, setSearchSource] = useState<'all' | 'local' | 'usda' | 'openfoodfacts'>('all');
   const [catalog, setCatalog] = useState<FoodSearchItem[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
+  const [externalLoading, setExternalLoading] = useState(false);
+  const [usdaEnabled, setUsdaEnabled] = useState<boolean | null>(null);
+  const [translatedQuery, setTranslatedQuery] = useState<string | null>(null);
   const [catalogWarnings, setCatalogWarnings] = useState<string[]>([]);
   const [pickedFood, setPickedFood] = useState<FoodSearchItem | null>(null);
   const [portionUnit, setPortionUnit] = useState<'serving' | 'gram'>('serving');
@@ -153,29 +156,66 @@ export default function NutritionPage() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    setCatalogLoading(true);
-    const timer = setTimeout(() => {
-      webApi
-        .searchFoods(searchQuery, searchSource, 16)
-        .then((res) => {
-          if (cancelled) return;
-          setCatalog(res.foods);
-          setCatalogWarnings(res.warnings ?? []);
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setCatalog([]);
-            setCatalogWarnings(['ไม่สามารถค้นหาข้อมูลอาหารได้ชั่วคราว']);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const trimmed = searchQuery.trim();
+    setCatalogWarnings([]);
+    setTranslatedQuery(null);
+
+    const timer = setTimeout(async () => {
+      if (searchSource === 'all' && trimmed.length > 0) {
+        // Local-first: display PostgreSQL Thai/staple results immediately (<50ms),
+        // then merge USDA & Open Food Facts results when they finish.
+        setCatalogLoading(true);
+        setExternalLoading(true);
+        try {
+          const localRes = await webApi.searchFoods(trimmed, 'local', 24, signal);
+          if (signal.aborted) return;
+          setUsdaEnabled(localRes.usda_enabled);
+          setCatalog(localRes.foods);
+          setCatalogLoading(false);
+
+          const fullRes = await webApi.searchFoods(trimmed, 'all', 30, signal);
+          if (signal.aborted) return;
+          setUsdaEnabled(fullRes.usda_enabled);
+          setTranslatedQuery(fullRes.translated_query ?? null);
+          setCatalogWarnings(fullRes.warnings ?? []);
+          setCatalog(fullRes.foods);
+        } catch (err) {
+          if (!signal.aborted && (err as Error).name !== 'AbortError') {
+            setCatalogWarnings(['ไม่สามารถค้นหาข้อมูลอาหารภายนอกได้ชั่วคราว']);
           }
-        })
-        .finally(() => {
-          if (!cancelled) setCatalogLoading(false);
-        });
-    }, 250);
+        } finally {
+          if (!signal.aborted) {
+            setCatalogLoading(false);
+            setExternalLoading(false);
+          }
+        }
+        return;
+      }
+
+      setCatalogLoading(true);
+      setExternalLoading(false);
+      try {
+        const res = await webApi.searchFoods(trimmed, searchSource, 30, signal);
+        if (signal.aborted) return;
+        setUsdaEnabled(res.usda_enabled);
+        setTranslatedQuery(res.translated_query ?? null);
+        setCatalog(res.foods);
+        setCatalogWarnings(res.warnings ?? []);
+      } catch (err) {
+        if (!signal.aborted && (err as Error).name !== 'AbortError') {
+          setCatalog([]);
+          setCatalogWarnings(['ไม่สามารถค้นหาข้อมูลอาหารได้ชั่วคราว']);
+        }
+      } finally {
+        if (!signal.aborted) setCatalogLoading(false);
+      }
+    }, 200);
+
     return () => {
-      cancelled = true;
       clearTimeout(timer);
+      controller.abort();
     };
   }, [searchQuery, searchSource]);
 
@@ -695,6 +735,26 @@ export default function NutritionPage() {
           placeholder="พิมพ์ชื่ออาหาร เช่น กะเพรา, อกไก่, ไข่ต้ม, แซลมอน, oats..."
           className="input-field"
         />
+
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+          {usdaEnabled !== null && (
+            <span
+              className={`rounded px-2 py-0.5 font-medium ${
+                usdaEnabled ? 'bg-sky-50 text-sky-800' : 'bg-zinc-100 text-zinc-600'
+              }`}
+            >
+              {usdaEnabled ? 'USDA: พร้อมใช้งาน' : 'USDA: ยังไม่ได้ตั้งค่า API Key'}
+            </span>
+          )}
+          {externalLoading && (
+            <span className="text-teal-700">กำลังดึงข้อมูลเพิ่มจาก USDA / Open Food Facts...</span>
+          )}
+          {translatedQuery && !externalLoading && (
+            <span>
+              ค้นหาฐานข้อมูลสากลด้วยคำว่า: <strong className="text-zinc-700">&ldquo;{translatedQuery}&rdquo;</strong>
+            </span>
+          )}
+        </div>
 
         {catalogWarnings.length > 0 && (
           <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">

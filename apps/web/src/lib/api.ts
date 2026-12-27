@@ -214,15 +214,21 @@ export const webApi = {
   deleteExercise: (exerciseId: string) =>
     apiFetch<void>(`/api/exercises/${exerciseId}`, { method: 'DELETE' }),
   listMeals: (modeId: string) => apiFetch<{ meals: MealTemplate[] }>(`/api/modes/${modeId}/meals`),
-  searchFoods: (q: string, source: 'all' | 'local' | 'usda' | 'openfoodfacts' = 'all', limit = 20) =>
+  searchFoods: (
+    q: string,
+    source: 'all' | 'local' | 'usda' | 'openfoodfacts' = 'all',
+    limit = 30,
+    signal?: AbortSignal,
+  ) =>
     apiFetch<{
       query: string;
+      translated_query?: string | null;
       source: string;
       usda_enabled: boolean;
       total: number;
       foods: FoodSearchItem[];
       warnings: string[];
-    }>(`/api/foods/search?q=${encodeURIComponent(q)}&source=${source}&limit=${limit}`),
+    }>(`/api/foods/search?q=${encodeURIComponent(q)}&source=${source}&limit=${limit}`, { signal }),
   addMealItem: (
     modeId: string,
     payload: {

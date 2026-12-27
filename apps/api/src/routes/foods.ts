@@ -1,16 +1,119 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.js';
-import { type FoodItem, searchLocalFoods } from '../repositories/foodRepository.js';
+import {
+  type FoodItem,
+  normalizeThaiFoodText,
+  searchLocalFoods,
+} from '../repositories/foodRepository.js';
 
 const searchQuerySchema = z.object({
   q: z.string().max(100).optional(),
   source: z.enum(['all', 'local', 'usda', 'openfoodfacts']).default('all'),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
+  limit: z.coerce.number().int().min(1).max(50).default(30),
 });
 
-async function searchUsdaFoods(q: string, limit: number): Promise<FoodItem[]> {
-  if (!config.usdaApiKey || !q) return [];
+const EXTERNAL_TIMEOUT_MS = 3_500;
+const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+const searchCache = new Map<string, { fetchedAt: number; items: FoodItem[] }>();
+
+/**
+ * Maps common Thai food keywords to English search terms so USDA & Open Food Facts
+ * return relevant results even when users type in Thai.
+ */
+const THAI_TO_EN_FOOD_TERMS: Array<[string, string]> = [
+  ['อกไก่', 'chicken breast'],
+  ['สะโพกไก่', 'chicken thigh'],
+  ['ไก่', 'chicken'],
+  ['ไข่ขาว', 'egg white'],
+  ['ไข่ต้ม', 'boiled egg'],
+  ['ไข่ดาว', 'fried egg'],
+  ['ไข่', 'egg'],
+  ['แซลมอน', 'salmon'],
+  ['ทูน่า', 'tuna'],
+  ['ปลา', 'fish'],
+  ['กุ้ง', 'shrimp'],
+  ['หมูสันใน', 'pork tenderloin'],
+  ['หมู', 'pork'],
+  ['เนื้อวัว', 'beef'],
+  ['เนื้อ', 'beef'],
+  ['เต้าหู้', 'tofu'],
+  ['เวย์', 'whey protein'],
+  ['โปรตีน', 'protein'],
+  ['ข้าวกล้อง', 'brown rice'],
+  ['ข้าวไรซ์เบอร์รี่', 'black rice'],
+  ['ข้าวโอ๊ต', 'rolled oats'],
+  ['โอ๊ต', 'oats'],
+  ['ข้าว', 'rice'],
+  ['ขนมปัง', 'whole wheat bread'],
+  ['มันเทศ', 'sweet potato'],
+  ['มันฝรั่ง', 'potato'],
+  ['ก๋วยเตี๋ยว', 'rice noodle'],
+  ['เส้น', 'noodle'],
+  ['กรีกโยเกิร์ต', 'greek yogurt'],
+  ['โยเกิร์ต', 'yogurt'],
+  ['นมถั่วเหลือง', 'soy milk'],
+  ['นม', 'milk'],
+  ['กล้วย', 'banana'],
+  ['แอปเปิ้ล', 'apple'],
+  ['อะโวคาโด', 'avocado'],
+  ['อัลมอนด์', 'almonds'],
+  ['เนยถั่ว', 'peanut butter'],
+  ['ถั่ว', 'nuts'],
+  ['น้ำมันมะกอก', 'olive oil'],
+  ['กาแฟ', 'coffee'],
+  ['อเมริกาโน่', 'americano coffee'],
+  ['สลัด', 'salad'],
+  ['กะเพรา', 'thai basil chicken'],
+  ['ข้าวมันไก่', 'chicken rice'],
+  ['ผัดไทย', 'pad thai'],
+  ['ส้มตำ', 'papaya salad'],
+  ['ต้มยำ', 'tom yum'],
+  ['โจ๊ก', 'rice porridge'],
+  ['บรอกโคลี', 'broccoli'],
+  ['ผัก', 'vegetables'],
+  ['ชีส', 'cheese'],
+  ['สตรอว์เบอร์รี', 'strawberry'],
+  ['บลูเบอร์รี', 'blueberry'],
+];
+
+function translateThaiToEnglishQuery(rawQuery: string): string {
+  const normalized = normalizeThaiFoodText(rawQuery);
+  const hasThai = /[\u0E00-\u0E7F]/.test(normalized);
+  if (!hasThai) return normalized;
+
+  for (const [thai, en] of THAI_TO_EN_FOOD_TERMS) {
+    if (normalized.includes(thai)) {
+      return en;
+    }
+  }
+  return normalized;
+}
+
+function getCached(key: string): FoodItem[] | null {
+  const hit = searchCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.fetchedAt > SEARCH_CACHE_TTL_MS) {
+    searchCache.delete(key);
+    return null;
+  }
+  return hit.items;
+}
+
+function setCached(key: string, items: FoodItem[]): void {
+  if (searchCache.size > 200) {
+    const firstKey = searchCache.keys().next().value;
+    if (firstKey) searchCache.delete(firstKey);
+  }
+  searchCache.set(key, { fetchedAt: Date.now(), items });
+}
+
+async function searchUsdaFoods(rawQuery: string, limit: number): Promise<FoodItem[]> {
+  if (!config.usdaApiKey || !rawQuery) return [];
+  const q = translateThaiToEnglishQuery(rawQuery);
+  const cacheKey = `usda:${q}:${limit}`;
+  const cached = getCached(cacheKey);
+  if (cached) return cached;
 
   const url = new URL('https://api.nal.usda.gov/fdc/v1/foods/search');
   url.searchParams.set('api_key', config.usdaApiKey);
@@ -18,7 +121,7 @@ async function searchUsdaFoods(q: string, limit: number): Promise<FoodItem[]> {
   url.searchParams.set('pageSize', String(Math.min(limit, 20)));
   url.searchParams.set('dataType', 'Foundation,SR Legacy,Survey (FNDDS)');
 
-  const res = await fetch(url.toString(), { signal: AbortSignal.timeout(7_000) });
+  const res = await fetch(url.toString(), { signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`USDA HTTP ${res.status}`);
 
   const json = (await res.json()) as {
@@ -36,7 +139,7 @@ async function searchUsdaFoods(q: string, limit: number): Promise<FoodItem[]> {
     }>;
   };
 
-  return (json.foods ?? []).map((food) => {
+  const items: FoodItem[] = (json.foods ?? []).map((food) => {
     const nutrients = food.foodNutrients ?? [];
     const getVal = (num: string, id: number) =>
       nutrients.find((n) => n.nutrientNumber === num || n.nutrientId === id)?.value ?? 0;
@@ -65,21 +168,28 @@ async function searchUsdaFoods(q: string, limit: number): Promise<FoodItem[]> {
       external_id: String(food.fdcId),
     };
   });
+
+  setCached(cacheKey, items);
+  return items;
 }
 
-async function searchOpenFoodFacts(q: string, limit: number): Promise<FoodItem[]> {
-  if (!q) return [];
+async function searchOpenFoodFacts(rawQuery: string, limit: number): Promise<FoodItem[]> {
+  if (!rawQuery) return [];
+  const q = translateThaiToEnglishQuery(rawQuery);
+  const cacheKey = `off:${q}:${limit}`;
+  const cached = getCached(cacheKey);
+  if (cached) return cached;
 
   const url = new URL('https://world.openfoodfacts.org/cgi/search.pl');
   url.searchParams.set('search_terms', q);
   url.searchParams.set('search_simple', '1');
   url.searchParams.set('action', 'process');
   url.searchParams.set('json', '1');
-  url.searchParams.set('page_size', String(Math.min(limit, 15)));
+  url.searchParams.set('page_size', String(Math.min(limit, 20)));
   url.searchParams.set('fields', 'code,product_name,brands,nutriments,serving_quantity');
 
   const res = await fetch(url.toString(), {
-    signal: AbortSignal.timeout(7_000),
+    signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
     headers: { 'User-Agent': 'HealthyAPP/1.0 (https://github.com/blackjacksanta/healthly-app)' },
   });
   if (!res.ok) throw new Error(`Open Food Facts HTTP ${res.status}`);
@@ -92,6 +202,7 @@ async function searchOpenFoodFacts(q: string, limit: number): Promise<FoodItem[]
       serving_quantity?: number | string;
       nutriments?: {
         'energy-kcal_100g'?: number;
+        'energy-kcal'?: number;
         proteins_100g?: number;
         carbohydrates_100g?: number;
         fat_100g?: number;
@@ -99,18 +210,25 @@ async function searchOpenFoodFacts(q: string, limit: number): Promise<FoodItem[]
     }>;
   };
 
-  return (json.products ?? [])
-    .filter((p) => p.product_name && p.nutriments?.['energy-kcal_100g'] !== undefined)
+  const items: FoodItem[] = (json.products ?? [])
+    .filter(
+      (p) =>
+        p.product_name &&
+        (p.nutriments?.['energy-kcal_100g'] !== undefined ||
+          p.nutriments?.['energy-kcal'] !== undefined),
+    )
     .map((p) => {
       const servingNum = Number(p.serving_quantity);
       const servingGrams = Number.isFinite(servingNum) && servingNum > 0 ? servingNum : 100;
+      const kcalPer100 =
+        p.nutriments?.['energy-kcal_100g'] ?? p.nutriments?.['energy-kcal'] ?? 0;
       const displayName = p.brands ? `${p.product_name} (${p.brands})` : p.product_name!;
       return {
         id: `off-${p.code ?? displayName}`,
         name: displayName,
         name_en: p.product_name ?? null,
         category: 'packaged',
-        kcal_per_100g: Math.round((p.nutriments?.['energy-kcal_100g'] ?? 0) * 10) / 10,
+        kcal_per_100g: Math.round(kcalPer100 * 10) / 10,
         protein_per_100g: Math.round((p.nutriments?.proteins_100g ?? 0) * 10) / 10,
         carbs_per_100g: Math.round((p.nutriments?.carbohydrates_100g ?? 0) * 10) / 10,
         fat_per_100g: Math.round((p.nutriments?.fat_100g ?? 0) * 10) / 10,
@@ -121,11 +239,15 @@ async function searchOpenFoodFacts(q: string, limit: number): Promise<FoodItem[]
         external_id: p.code ?? null,
       };
     });
+
+  setCached(cacheKey, items);
+  return items;
 }
 
 export async function foodRoutes(app: FastifyInstance): Promise<void> {
   /**
-   * Hybrid food search: Local PostgreSQL (Thai FCD + staples) + USDA FoodData Central + Open Food Facts.
+   * Hybrid food search with Thai normalization, Thai->English translation,
+   * fast 3.5s external timeouts, and 10-minute result caching.
    */
   app.get('/api/foods/search', async (request, reply) => {
     const parsed = searchQuerySchema.safeParse(request.query);
@@ -139,6 +261,7 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
 
     const q = parsed.data.q?.trim() ?? '';
     const { source, limit } = parsed.data;
+    const translatedQuery = translateThaiToEnglishQuery(q);
 
     const tasks: Array<Promise<FoodItem[]>> = [];
     const warnings: string[] = [];
@@ -151,7 +274,7 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
         tasks.push(
           searchUsdaFoods(q, limit).catch((err) => {
             app.log.warn({ err }, 'USDA lookup failed');
-            warnings.push('ไม่สามารถดึงข้อมูลจาก USDA ได้ชั่วคราว');
+            warnings.push('USDA ตอบช้าหรือเชื่อมต่อไม่ได้ชั่วคราว');
             return [];
           }),
         );
@@ -163,7 +286,7 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
       tasks.push(
         searchOpenFoodFacts(q, limit).catch((err) => {
           app.log.warn({ err }, 'Open Food Facts lookup failed');
-          warnings.push('ไม่สามารถดึงข้อมูลจาก Open Food Facts ได้ชั่วคราว');
+          warnings.push('Open Food Facts ตอบช้าหรือเชื่อมต่อไม่ได้ชั่วคราว');
           return [];
         }),
       );
@@ -174,6 +297,7 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
 
     return reply.send({
       query: q,
+      translated_query: translatedQuery !== normalizeThaiFoodText(q) ? translatedQuery : null,
       source,
       usda_enabled: Boolean(config.usdaApiKey),
       total: foods.length,
@@ -182,9 +306,6 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
     });
   });
 
-  /**
-   * Barcode lookup via Open Food Facts (for future iOS camera food scanner).
-   */
   app.get<{ Params: { code: string } }>('/api/foods/barcode/:code', async (request, reply) => {
     const code = request.params.code.replace(/[^0-9]/g, '');
     if (!code) {
@@ -197,7 +318,7 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
 
     try {
       const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json`, {
-        signal: AbortSignal.timeout(7_000),
+        signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
       });
       if (!res.ok) {
         return reply.status(404).send({
