@@ -13,8 +13,9 @@ const searchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(30),
 });
 
-const EXTERNAL_TIMEOUT_MS = 3_500;
-const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+const EXTERNAL_TIMEOUT_MS = 8_000;
+const MIN_EXTERNAL_QUERY_LEN = 2;
+const SEARCH_CACHE_TTL_MS = 30 * 60 * 1000;
 const searchCache = new Map<string, { fetchedAt: number; items: FoodItem[] }>();
 
 /**
@@ -185,6 +186,7 @@ async function searchOpenFoodFacts(rawQuery: string, limit: number): Promise<Foo
   url.searchParams.set('search_simple', '1');
   url.searchParams.set('action', 'process');
   url.searchParams.set('json', '1');
+  url.searchParams.set('sort_by', 'unique_scans_n');
   url.searchParams.set('page_size', String(Math.min(limit, 20)));
   url.searchParams.set(
     'fields',
@@ -193,7 +195,10 @@ async function searchOpenFoodFacts(rawQuery: string, limit: number): Promise<Foo
 
   const res = await fetch(url.toString(), {
     signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
-    headers: { 'User-Agent': 'HealthyAPP/1.0 (https://github.com/blackjacksanta/healthly-app)' },
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'HealthyAPP/1.0 (https://github.com/blackjacksanta/healthly-app)',
+    },
   });
   if (!res.ok) throw new Error(`Open Food Facts HTTP ${res.status}`);
 
@@ -273,15 +278,27 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
     const tasks: Array<Promise<FoodItem[]>> = [];
     const warnings: string[] = [];
 
+    const formatExternalErr = (provider: string, err: unknown): string => {
+      const e = err as { name?: string; message?: string };
+      if (e?.name === 'TimeoutError' || e?.name === 'AbortError') {
+        return `${provider} ใช้เวลาตอบนานเกิน ${EXTERNAL_TIMEOUT_MS / 1000} วินาที`;
+      }
+      if (e?.message?.includes('403')) return `${provider} ปฏิเสธสิทธิ์ (ตรวจสอบ API Key)`;
+      if (e?.message?.includes('429')) return `${provider} เกินโควตาชั่วคราว (ลองใหม่อีกสักครู่)`;
+      if (e?.message?.includes('HTTP ')) return `${provider} ตอบกลับผิดพลาด (${e.message})`;
+      return `${provider} เชื่อมต่อไม่ได้ชั่วคราว`;
+    };
+
     if (source === 'all' || source === 'local') {
       tasks.push(searchLocalFoods(q, limit));
     }
-    if ((source === 'all' || source === 'usda') && q) {
+    const canSearchExternal = q.length >= MIN_EXTERNAL_QUERY_LEN;
+    if ((source === 'all' || source === 'usda') && canSearchExternal) {
       if (config.usdaApiKey) {
         tasks.push(
           searchUsdaFoods(q, limit).catch((err) => {
             app.log.warn({ err }, 'USDA lookup failed');
-            warnings.push('USDA ตอบช้าหรือเชื่อมต่อไม่ได้ชั่วคราว');
+            warnings.push(formatExternalErr('USDA', err));
             return [];
           }),
         );
@@ -289,11 +306,11 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
         warnings.push('ยังไม่ได้ตั้งค่า USDA_API_KEY บนเซิร์ฟเวอร์');
       }
     }
-    if ((source === 'all' || source === 'openfoodfacts') && q) {
+    if ((source === 'all' || source === 'openfoodfacts') && canSearchExternal) {
       tasks.push(
         searchOpenFoodFacts(q, limit).catch((err) => {
           app.log.warn({ err }, 'Open Food Facts lookup failed');
-          warnings.push('Open Food Facts ตอบช้าหรือเชื่อมต่อไม่ได้ชั่วคราว');
+          warnings.push(formatExternalErr('Open Food Facts', err));
           return [];
         }),
       );
