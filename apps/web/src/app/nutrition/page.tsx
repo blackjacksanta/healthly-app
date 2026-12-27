@@ -197,7 +197,11 @@ export default function NutritionPage() {
           for (const result of settled) {
             if (result.status === 'fulfilled') {
               if (result.value.translated_query) translated = result.value.translated_query;
-              for (const w of result.value.warnings ?? []) warns.push(w);
+              for (const w of result.value.warnings ?? []) {
+                // Keep "All" tab clean when Open Food Facts is briefly unavailable.
+                if (w.includes('Open Food Facts')) continue;
+                warns.push(w);
+              }
               for (const item of result.value.foods) merged.set(item.id, item);
             }
           }

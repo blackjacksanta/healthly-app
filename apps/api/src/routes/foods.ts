@@ -16,7 +16,7 @@ const searchQuerySchema = z.object({
 const EXTERNAL_TIMEOUT_MS = 8_000;
 const MIN_EXTERNAL_QUERY_LEN = 2;
 const SEARCH_CACHE_TTL_MS = 30 * 60 * 1000;
-const PROVIDER_COOLDOWN_MS = 60 * 1000;
+const PROVIDER_COOLDOWN_MS = 20 * 1000;
 const searchCache = new Map<string, { fetchedAt: number; items: FoodItem[] }>();
 const providerCooldownUntil = new Map<string, number>();
 
@@ -192,12 +192,9 @@ async function searchOpenFoodFacts(rawQuery: string, limit: number): Promise<Foo
   const cached = getCached(cacheKey);
   if (cached) return cached;
 
-  const url = new URL('https://world.openfoodfacts.org/cgi/search.pl');
-  url.searchParams.set('search_terms', q);
-  url.searchParams.set('search_simple', '1');
-  url.searchParams.set('action', 'process');
-  url.searchParams.set('json', '1');
-  url.searchParams.set('sort_by', 'unique_scans_n');
+  // Use Open Food Facts' modern Search-a-licious endpoint (far faster and more reliable than cgi/search.pl).
+  const url = new URL('https://search.openfoodfacts.org/search');
+  url.searchParams.set('q', q);
   url.searchParams.set('page_size', String(Math.min(limit, 20)));
   url.searchParams.set(
     'fields',
@@ -214,7 +211,7 @@ async function searchOpenFoodFacts(rawQuery: string, limit: number): Promise<Foo
   if (!res.ok) throw new Error(`Open Food Facts HTTP ${res.status}`);
 
   const json = (await res.json()) as {
-    products?: Array<{
+    hits?: Array<{
       code?: string;
       product_name?: string;
       brands?: string;
@@ -232,7 +229,7 @@ async function searchOpenFoodFacts(rawQuery: string, limit: number): Promise<Foo
     }>;
   };
 
-  const items: FoodItem[] = (json.products ?? [])
+  const items: FoodItem[] = (json.hits ?? [])
     .filter(
       (p) =>
         p.product_name &&
@@ -325,14 +322,16 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
     }
     if ((source === 'all' || source === 'openfoodfacts') && canSearchExternal) {
       if (isCoolingDown('openfoodfacts')) {
-        warnings.push('Open Food Facts พักการเชื่อมต่อชั่วคราว (ลองใหม่อีก 1 นาที)');
+        if (source === 'openfoodfacts') {
+          warnings.push('Open Food Facts พักการเชื่อมต่อชั่วคราว (ลองใหม่อีกสักครู่)');
+        }
       } else {
         tasks.push(
           searchOpenFoodFacts(q, limit).catch((err) => {
             app.log.warn({ err }, 'Open Food Facts lookup failed');
             const msg = formatExternalErr('Open Food Facts', err);
             if (msg.includes('429') || msg.includes('503')) tripCooldown('openfoodfacts');
-            warnings.push(msg);
+            if (source === 'openfoodfacts') warnings.push(msg);
             return [];
           }),
         );
