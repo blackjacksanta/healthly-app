@@ -186,7 +186,10 @@ async function searchOpenFoodFacts(rawQuery: string, limit: number): Promise<Foo
   url.searchParams.set('action', 'process');
   url.searchParams.set('json', '1');
   url.searchParams.set('page_size', String(Math.min(limit, 20)));
-  url.searchParams.set('fields', 'code,product_name,brands,nutriments,serving_quantity');
+  url.searchParams.set(
+    'fields',
+    'code,product_name,brands,nutriments,serving_quantity,image_front_small_url,image_small_url,image_url',
+  );
 
   const res = await fetch(url.toString(), {
     signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
@@ -200,6 +203,9 @@ async function searchOpenFoodFacts(rawQuery: string, limit: number): Promise<Foo
       product_name?: string;
       brands?: string;
       serving_quantity?: number | string;
+      image_front_small_url?: string;
+      image_small_url?: string;
+      image_url?: string;
       nutriments?: {
         'energy-kcal_100g'?: number;
         'energy-kcal'?: number;
@@ -237,6 +243,7 @@ async function searchOpenFoodFacts(rawQuery: string, limit: number): Promise<Foo
         serving_grams: servingGrams,
         source: 'openfoodfacts',
         external_id: p.code ?? null,
+        image_url: p.image_front_small_url || p.image_small_url || p.image_url || null,
       };
     });
 
@@ -333,6 +340,9 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
           product_name?: string;
           brands?: string;
           serving_quantity?: number | string;
+          image_front_small_url?: string;
+          image_small_url?: string;
+          image_url?: string;
           nutriments?: {
             'energy-kcal_100g'?: number;
             proteins_100g?: number;
@@ -367,6 +377,7 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
           serving_grams: servingGrams,
           source: 'openfoodfacts',
           external_id: code,
+          image_url: p.image_front_small_url || p.image_small_url || p.image_url || null,
         } satisfies FoodItem,
       });
     } catch {

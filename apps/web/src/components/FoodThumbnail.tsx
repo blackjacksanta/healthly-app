@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 type FoodVisualKey =
   | 'rice_dish'
   | 'rice'
@@ -226,18 +228,51 @@ function FoodVector({ type }: { type: FoodVisualKey }) {
   }
 }
 
+function getLocalGeneratedFoodImage(name: string): string | null {
+  const n = name.toLowerCase();
+  if (n.includes('กะเพรา') || n.includes('kra pao')) return '/foods/pad_kra_pao.jpg';
+  if (n.includes('ข้าวมันไก่') || n.includes('chicken rice')) return '/foods/chicken_rice.jpg';
+  if (n.includes('อกไก่') || n.includes('grilled chicken')) return '/foods/grilled_chicken.jpg';
+  if (n.includes('ไข่ต้ม') || n.includes('boiled egg')) return '/foods/boiled_egg.jpg';
+  if (n.includes('แซลมอน') || n.includes('salmon')) return '/foods/grilled_salmon.jpg';
+  if (n.includes('ส้มตำ') || n.includes('som tum')) return '/foods/som_tum.jpg';
+  return null;
+}
+
 interface FoodThumbnailProps {
   name: string;
   category?: string;
+  imageUrl?: string | null;
   className?: string;
 }
 
 /**
- * Clean, deterministic flat-vector SVG food illustration.
- * Always loads instantly and always matches the food/dish accurately.
+ * 3-tier Hybrid food thumbnail:
+ * 1. Real product photo from Open Food Facts (`imageUrl`)
+ * 2. Local studio-generated dish photos (`/foods/*.png`)
+ * 3. Deterministic flat-vector SVG fallback (instant, never broken, always accurate)
  */
-export function FoodThumbnail({ name, category, className = 'h-16 w-16' }: FoodThumbnailProps) {
+export function FoodThumbnail({
+  name,
+  category,
+  imageUrl,
+  className = 'h-16 w-16',
+}: FoodThumbnailProps) {
+  const [imgError, setImgError] = useState(false);
   const visual = detectFoodVisual(name, category);
+  const photoSrc = !imgError ? imageUrl || getLocalGeneratedFoodImage(name) : null;
+
+  if (photoSrc) {
+    return (
+      <img
+        src={photoSrc}
+        alt={name}
+        loading="lazy"
+        onError={() => setImgError(true)}
+        className={`${className} shrink-0 rounded-lg border border-zinc-200/80 bg-[#F6F7F8] object-cover`}
+      />
+    );
+  }
 
   return (
     <div

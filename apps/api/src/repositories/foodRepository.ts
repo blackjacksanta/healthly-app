@@ -15,6 +15,7 @@ export interface FoodItem {
   serving_grams: number;
   source: FoodSource;
   external_id: string | null;
+  image_url?: string | null;
 }
 
 interface FoodRow {

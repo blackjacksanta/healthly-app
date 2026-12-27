@@ -769,6 +769,7 @@ export default function NutritionPage() {
               <FoodThumbnail
                 name={pickedFood.name}
                 category={pickedFood.category}
+                imageUrl={pickedFood.image_url}
                 className="h-20 w-20"
               />
               <div className="flex-1 space-y-2.5">
@@ -889,6 +890,7 @@ export default function NutritionPage() {
                   <FoodThumbnail
                     name={item.name}
                     category={item.category}
+                    imageUrl={item.image_url}
                     className="h-24 w-full rounded-none border-0"
                   />
                   <div className="flex flex-1 flex-col p-3">

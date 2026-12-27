@@ -36,6 +36,7 @@ export interface FoodSearchItem {
   serving_grams: number;
   source: 'thai_ref' | 'usda' | 'openfoodfacts' | 'custom';
   external_id: string | null;
+  image_url?: string | null;
 }
 
 export interface DashboardResponse {
