@@ -164,10 +164,10 @@ export default function NutritionPage() {
 
     const timer = setTimeout(async () => {
       if (searchSource === 'all' && trimmed.length > 0) {
-        // Local-first: display PostgreSQL Thai/staple results immediately (<50ms),
-        // then merge USDA & Open Food Facts results when they finish.
+        // Query local DB first (<50ms), then query USDA & Open Food Facts independently
+        // so one slow/503 external provider never blocks or breaks the others.
         setCatalogLoading(true);
-        setExternalLoading(true);
+        setExternalLoading(trimmed.length >= 2);
         try {
           const localRes = await webApi.searchFoods(trimmed, 'local', 24, signal);
           if (signal.aborted) return;
@@ -175,12 +175,36 @@ export default function NutritionPage() {
           setCatalog(localRes.foods);
           setCatalogLoading(false);
 
-          const fullRes = await webApi.searchFoods(trimmed, 'all', 30, signal);
+          if (trimmed.length < 2) {
+            setExternalLoading(false);
+            return;
+          }
+
+          const externalSources: Array<'usda' | 'openfoodfacts'> = localRes.usda_enabled
+            ? ['usda', 'openfoodfacts']
+            : ['openfoodfacts'];
+
+          const settled = await Promise.allSettled(
+            externalSources.map((src) => webApi.searchFoods(trimmed, src, 15, signal)),
+          );
           if (signal.aborted) return;
-          setUsdaEnabled(fullRes.usda_enabled);
-          setTranslatedQuery(fullRes.translated_query ?? null);
-          setCatalogWarnings(fullRes.warnings ?? []);
-          setCatalog(fullRes.foods);
+
+          const merged = new Map<string, FoodSearchItem>();
+          for (const item of localRes.foods) merged.set(item.id, item);
+
+          const warns: string[] = [];
+          let translated: string | null = null;
+          for (const result of settled) {
+            if (result.status === 'fulfilled') {
+              if (result.value.translated_query) translated = result.value.translated_query;
+              for (const w of result.value.warnings ?? []) warns.push(w);
+              for (const item of result.value.foods) merged.set(item.id, item);
+            }
+          }
+
+          setTranslatedQuery(translated);
+          setCatalogWarnings(warns);
+          setCatalog(Array.from(merged.values()));
         } catch (err) {
           if (!signal.aborted && (err as Error).name !== 'AbortError') {
             setCatalogWarnings(['ไม่สามารถค้นหาข้อมูลอาหารภายนอกได้ชั่วคราว']);
@@ -211,7 +235,7 @@ export default function NutritionPage() {
       } finally {
         if (!signal.aborted) setCatalogLoading(false);
       }
-    }, 200);
+    }, 450);
 
     return () => {
       clearTimeout(timer);

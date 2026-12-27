@@ -16,7 +16,18 @@ const searchQuerySchema = z.object({
 const EXTERNAL_TIMEOUT_MS = 8_000;
 const MIN_EXTERNAL_QUERY_LEN = 2;
 const SEARCH_CACHE_TTL_MS = 30 * 60 * 1000;
+const PROVIDER_COOLDOWN_MS = 60 * 1000;
 const searchCache = new Map<string, { fetchedAt: number; items: FoodItem[] }>();
+const providerCooldownUntil = new Map<string, number>();
+
+function isCoolingDown(provider: string): boolean {
+  const until = providerCooldownUntil.get(provider) ?? 0;
+  return Date.now() < until;
+}
+
+function tripCooldown(provider: string): void {
+  providerCooldownUntil.set(provider, Date.now() + PROVIDER_COOLDOWN_MS);
+}
 
 /**
  * Maps common Thai food keywords to English search terms so USDA & Open Food Facts
@@ -295,25 +306,37 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
     const canSearchExternal = q.length >= MIN_EXTERNAL_QUERY_LEN;
     if ((source === 'all' || source === 'usda') && canSearchExternal) {
       if (config.usdaApiKey) {
-        tasks.push(
-          searchUsdaFoods(q, limit).catch((err) => {
-            app.log.warn({ err }, 'USDA lookup failed');
-            warnings.push(formatExternalErr('USDA', err));
-            return [];
-          }),
-        );
+        if (isCoolingDown('usda')) {
+          warnings.push('USDA พักการเชื่อมต่อชั่วคราว (ลองใหม่อีก 1 นาที)');
+        } else {
+          tasks.push(
+            searchUsdaFoods(q, limit).catch((err) => {
+              app.log.warn({ err }, 'USDA lookup failed');
+              const msg = formatExternalErr('USDA', err);
+              if (msg.includes('429') || msg.includes('503')) tripCooldown('usda');
+              warnings.push(msg);
+              return [];
+            }),
+          );
+        }
       } else if (source === 'usda') {
         warnings.push('ยังไม่ได้ตั้งค่า USDA_API_KEY บนเซิร์ฟเวอร์');
       }
     }
     if ((source === 'all' || source === 'openfoodfacts') && canSearchExternal) {
-      tasks.push(
-        searchOpenFoodFacts(q, limit).catch((err) => {
-          app.log.warn({ err }, 'Open Food Facts lookup failed');
-          warnings.push(formatExternalErr('Open Food Facts', err));
-          return [];
-        }),
-      );
+      if (isCoolingDown('openfoodfacts')) {
+        warnings.push('Open Food Facts พักการเชื่อมต่อชั่วคราว (ลองใหม่อีก 1 นาที)');
+      } else {
+        tasks.push(
+          searchOpenFoodFacts(q, limit).catch((err) => {
+            app.log.warn({ err }, 'Open Food Facts lookup failed');
+            const msg = formatExternalErr('Open Food Facts', err);
+            if (msg.includes('429') || msg.includes('503')) tripCooldown('openfoodfacts');
+            warnings.push(msg);
+            return [];
+          }),
+        );
+      }
     }
 
     const batches = await Promise.all(tasks);
