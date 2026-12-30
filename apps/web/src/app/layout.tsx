@@ -1,10 +1,25 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { AppShell } from '@/components/AppShell';
 import './globals.css';
+
+export const viewport: Viewport = {
+  themeColor: '#2D5A47',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   title: 'PuenKhumKal — เพื่อนคุมแคล',
   description: 'เพื่อนคุมแคลและวางแผนการกินกับการออกกำลังกายแบบเข้าถึงง่าย',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'PuenKhumKal',
+  },
+  icons: {
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

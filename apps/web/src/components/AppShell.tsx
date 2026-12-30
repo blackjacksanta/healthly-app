@@ -116,8 +116,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
 
-      {/* Mobile Floating Pill Bottom Navigation */}
-      <nav className="fixed inset-x-0 bottom-4 z-40 px-4 md:hidden">
+      {/* Mobile Floating Pill Bottom Navigation (with iOS Home Indicator safe area) */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden"
+      >
         <div className="mx-auto grid max-w-md grid-cols-5 items-center rounded-full border border-[#DFE6E1] bg-white/95 p-1.5 shadow-[0_10px_30px_rgba(24,34,30,0.12)] backdrop-blur-md">
           {NAV_ITEMS.map(({ href, short, Icon }) => {
             const active = pathname === href;
