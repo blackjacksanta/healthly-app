@@ -494,6 +494,13 @@ export const webApi = {
 
   // Dashboard & Daily Logs
   getDashboard: () => apiFetch<DashboardResponse>('/api/dashboard'),
+  listLogs: (from?: string, to?: string) => {
+    const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    const qs = params.toString();
+    return apiFetch<{ logs: DailyLog[] }>(`/api/logs${qs ? `?${qs}` : ''}`);
+  },
   upsertDailyLog: (date: string, payload: UpsertDailyLogRequest) =>
     apiFetch<{ log: DailyLog }>(`/api/logs/${date}`, {
       method: 'PUT',

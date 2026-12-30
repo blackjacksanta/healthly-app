@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
+  IconChart,
   IconDumbbell,
   IconHome,
-  IconLayers,
   IconSettings,
   IconUtensils,
 } from '@/components/Icons';
@@ -17,7 +17,7 @@ const NAV_ITEMS = [
   { href: '/', label: 'ภาพรวม', short: 'ภาพรวม', Icon: IconHome },
   { href: '/nutrition', label: 'แผนอาหาร', short: 'อาหาร', Icon: IconUtensils },
   { href: '/workouts', label: 'โปรแกรมฝึก', short: 'ฝึกซ้อม', Icon: IconDumbbell },
-  { href: '/modes', label: 'โหมดแผนการ', short: 'โหมด', Icon: IconLayers },
+  { href: '/progress', label: 'ความก้าวหน้า', short: 'สถิติ', Icon: IconChart },
   { href: '/settings', label: 'ตั้งค่า', short: 'ตั้งค่า', Icon: IconSettings },
 ];
 

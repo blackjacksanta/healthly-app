@@ -42,6 +42,17 @@ export function IconLayers({ className }: IconProps) {
   );
 }
 
+export function IconChart({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M4 19h16" />
+      <path d="M7 15v-4" />
+      <path d="M12 15V7" />
+      <path d="M17 15v-6" />
+    </svg>
+  );
+}
+
 export function IconUser({ className }: IconProps) {
   return (
     <svg {...base} className={className}>
