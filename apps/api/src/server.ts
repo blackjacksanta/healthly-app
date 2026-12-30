@@ -4,6 +4,7 @@ import Fastify from 'fastify';
 import { config } from './config.js';
 import { closePool } from './lib/db.js';
 import { runMigrations } from './lib/migrate.js';
+import { aiRoutes } from './routes/ai.js';
 import { authRoutes } from './routes/auth.js';
 import { foodRoutes } from './routes/foods.js';
 import { healthRoutes } from './routes/health.js';
@@ -33,6 +34,7 @@ async function bootstrap() {
   await app.register(healthRoutes);
   await app.register(publicCatalogRoutes);
   await app.register(foodRoutes);
+  await app.register(aiRoutes);
   await app.register(authRoutes);
   await app.register(userRoutes);
   await app.register(modeRoutes);

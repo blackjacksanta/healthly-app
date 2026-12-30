@@ -39,6 +39,18 @@ export interface FoodSearchItem {
   image_url?: string | null;
 }
 
+export interface AiMealAnalysisResult {
+  meal_name: string;
+  estimated_grams: number;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  confidence: 'high' | 'medium' | 'low';
+  items: Array<{ name: string; grams: number; kcal: number }>;
+  note: string;
+}
+
 export interface DashboardResponse {
   user: UserSummary;
   profile: UserBaseProfile | null;
@@ -245,6 +257,42 @@ export const webApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  saveCustomFood: (payload: {
+    name: string;
+    serving_grams: number;
+    serving_label?: string;
+    kcal: number;
+    protein_g: number;
+    carbs_g: number;
+    fat_g: number;
+    category?: string;
+  }) =>
+    apiFetch<{ food: FoodSearchItem }>('/api/foods/custom', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  analyzeMealWithAi: (params: {
+    provider: 'gemini' | 'openai';
+    apiKey: string;
+    text?: string;
+    imageBase64?: string;
+    mimeType?: string;
+  }) =>
+    apiFetch<{ provider: 'gemini' | 'openai'; result: AiMealAnalysisResult }>(
+      '/api/ai/analyze-meal',
+      {
+        method: 'POST',
+        headers: {
+          'x-ai-provider': params.provider,
+          'x-ai-api-key': params.apiKey,
+        },
+        body: JSON.stringify({
+          text: params.text,
+          image_base64: params.imageBase64,
+          mime_type: params.mimeType,
+        }),
+      },
+    ),
   deleteMealItem: (mealId: string) =>
     apiFetch<void>(`/api/meals/${mealId}`, { method: 'DELETE' }),
   swapMeal: (

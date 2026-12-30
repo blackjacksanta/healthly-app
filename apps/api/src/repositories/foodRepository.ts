@@ -110,3 +110,55 @@ export async function searchLocalFoods(q: string, limit = 30): Promise<FoodItem[
   );
   return res.rows.map(mapFood);
 }
+
+export async function saveCustomFood(input: {
+  name: string;
+  category?: string;
+  serving_grams: number;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  serving_label?: string;
+  source?: FoodSource;
+}): Promise<FoodItem> {
+  const grams = Math.max(1, input.serving_grams);
+  const factor = 100 / grams;
+  const kcalPer100 = Math.round(input.kcal * factor * 10) / 10;
+  const proteinPer100 = Math.round(input.protein_g * factor * 10) / 10;
+  const carbsPer100 = Math.round(input.carbs_g * factor * 10) / 10;
+  const fatPer100 = Math.round(input.fat_g * factor * 10) / 10;
+  const servingLabel = input.serving_label?.trim() || `1 เสิร์ฟ (${Math.round(grams)}g)`;
+  const source: FoodSource = input.source ?? 'custom';
+
+  const res = await query<FoodRow>(
+    `INSERT INTO foods (
+       name, name_en, category, kcal_per_100g, protein_per_100g, carbs_per_100g,
+       fat_per_100g, serving_label, serving_grams, source
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     ON CONFLICT (source, name) DO UPDATE SET
+       kcal_per_100g = EXCLUDED.kcal_per_100g,
+       protein_per_100g = EXCLUDED.protein_per_100g,
+       carbs_per_100g = EXCLUDED.carbs_per_100g,
+       fat_per_100g = EXCLUDED.fat_per_100g,
+       serving_label = EXCLUDED.serving_label,
+       serving_grams = EXCLUDED.serving_grams
+     RETURNING id, name, name_en, category, kcal_per_100g, protein_per_100g, carbs_per_100g,
+               fat_per_100g, serving_label, serving_grams, source, external_id`,
+    [
+      input.name.trim(),
+      null,
+      input.category ?? 'ai_saved',
+      kcalPer100,
+      proteinPer100,
+      carbsPer100,
+      fatPer100,
+      servingLabel,
+      Math.round(grams * 10) / 10,
+      source,
+    ],
+  );
+  const row = res.rows[0];
+  if (!row) throw new Error('Failed to save custom food');
+  return mapFood(row);
+}

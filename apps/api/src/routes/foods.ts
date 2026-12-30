@@ -1,9 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.js';
+import { requireAuth } from '../lib/auth.js';
 import {
   type FoodItem,
   normalizeThaiFoodText,
+  saveCustomFood,
   searchLocalFoods,
 } from '../repositories/foodRepository.js';
 
@@ -426,5 +428,32 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
         statusCode: 502,
       });
     }
+  });
+
+  /**
+   * Save a user-confirmed food (e.g. from AI meal analysis) into PostgreSQL `foods`
+   * so it can be reused in future hybrid food searches.
+   */
+  app.post('/api/foods/custom', { preHandler: requireAuth }, async (request, reply) => {
+    const schema = z.object({
+      name: z.string().min(1).max(160),
+      serving_grams: z.number().min(1).max(5000),
+      serving_label: z.string().max(80).optional(),
+      kcal: z.number().min(0).max(10000),
+      protein_g: z.number().min(0).max(1000),
+      carbs_g: z.number().min(0).max(2000),
+      fat_g: z.number().min(0).max(1000),
+      category: z.string().max(40).optional(),
+    });
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'Invalid custom food payload.',
+        statusCode: 400,
+      });
+    }
+    const food = await saveCustomFood({ ...parsed.data, source: 'custom' });
+    return reply.status(201).send({ food });
   });
 }
