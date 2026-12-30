@@ -58,18 +58,18 @@ export default function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 inline-flex h-11 w-11 items-center justify-center rounded-lg bg-zinc-900 text-sm font-bold tracking-wider text-white">
+          <div className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1D4E3E] text-sm font-bold tracking-wider text-white shadow-sm shadow-[#1D4E3E]/25">
             HA
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-950">
+          <h1 className="text-2xl font-bold tracking-tight text-[#18221D]">
             เข้าสู่ระบบ Healthy APP
           </h1>
-          <p className="mt-2 text-sm text-zinc-500">
+          <p className="mt-2 text-sm text-[#637069]">
             ระบบบันทึกและวางแผนโภชนาการและการฝึกซ้อมส่วนบุคคล
           </p>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-6 sm:p-8">
+        <div className="rounded-3xl border border-[#E6EBE4] bg-white p-6 shadow-[0_4px_24px_rgba(24,34,29,0.05)] sm:p-8">
           <div className="space-y-3">
             {hasGoogleClient ? (
               <GoogleSignInButton

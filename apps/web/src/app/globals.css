@@ -8,24 +8,40 @@
   }
 
   body {
-    @apply bg-[#F6F7F8] text-zinc-950 antialiased;
+    @apply bg-[#F7F8F5] text-[#18221D] antialiased;
   }
 }
 
 @layer components {
   .card-surface {
-    @apply rounded-xl border border-zinc-200 bg-white;
+    @apply rounded-3xl border border-[#E6EBE4] bg-white shadow-[0_2px_12px_rgba(24,34,29,0.04)];
+  }
+
+  .card-soft {
+    @apply rounded-2xl border border-[#E6EBE4] bg-[#F2F5F0];
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-full bg-[#1D4E3E] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#163D30] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-full border border-[#D4DDD3] bg-white px-4 py-2.5 text-sm font-medium text-[#18221D] transition hover:bg-[#F2F5F0] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-accent {
+    @apply inline-flex items-center justify-center rounded-full bg-[#D96B43] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#C25A35] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .input-field {
-    @apply w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/10;
+    @apply w-full rounded-2xl border border-[#DCE3DA] bg-[#FBFCFA] px-4 py-2.5 text-sm text-[#18221D] placeholder:text-[#86938B] focus:border-[#1D4E3E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4E3E]/15;
+  }
+
+  .pill-active {
+    @apply border-[#1D4E3E] bg-[#1D4E3E] text-white;
+  }
+
+  .pill-idle {
+    @apply border-[#DCE3DA] bg-white text-[#4A5750] hover:border-[#1D4E3E]/50 hover:text-[#1D4E3E];
   }
 }
