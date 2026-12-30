@@ -94,20 +94,47 @@ async function directBrowserAiFallback(params: {
       parts.push({ inline_data: { mime_type: img.mime, data: img.data } });
     }
     let res: Response | null = null;
+    const sendGemini = (model: string) =>
+      fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+          }),
+        },
+      );
     try {
-      for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
-        res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-            }),
-          },
-        );
+      for (const model of ['gemini-flash-latest', 'gemini-flash-lite-latest']) {
+        res = await sendGemini(model);
         if (res.status !== 404) break;
+      }
+      if (!res || res.status === 404) {
+        const listRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`,
+        );
+        if (listRes.ok) {
+          const listJson = (await listRes.json()) as {
+            models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+          };
+          const candidates = (listJson.models ?? [])
+            .filter(
+              (m) =>
+                m.name &&
+                m.supportedGenerationMethods?.includes('generateContent') &&
+                !/tts|embedding|aqa|imagen|veo|audio/i.test(m.name),
+            )
+            .map((m) => m.name!.replace(/^models\//, ''));
+          const picked =
+            candidates.find((n) => /flash/i.test(n) && !/lite/i.test(n)) ??
+            candidates.find((n) => /flash/i.test(n)) ??
+            candidates[0];
+          if (picked) {
+            res = await sendGemini(picked);
+          }
+        }
       }
     } catch {
       throw new Error('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ AI ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือปิด AdBlock ชั่วคราว');
@@ -122,9 +149,11 @@ async function directBrowserAiFallback(params: {
       );
     }
     const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
     };
-    rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+    const partsList = json.candidates?.[0]?.content?.parts ?? [];
+    const nonThought = [...partsList].reverse().find((p) => typeof p.text === 'string' && !p.thought);
+    rawText = nonThought?.text ?? partsList[partsList.length - 1]?.text ?? '';
   } else {
     const content: Array<Record<string, unknown>> = [
       { type: 'text', text: params.text?.trim() || 'วิเคราะห์อาหารจากรูปภาพและตอบเป็น JSON' },
@@ -167,9 +196,16 @@ async function directBrowserAiFallback(params: {
     rawText = json.choices?.[0]?.message?.content ?? '';
   }
 
-  const parsed = JSON.parse(
-    rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim(),
-  ) as Partial<AiMealAnalysisResult>;
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const startBrace = cleaned.indexOf('{');
+  const endBrace = cleaned.lastIndexOf('}');
+  const jsonSlice =
+    startBrace !== -1 && endBrace > startBrace ? cleaned.slice(startBrace, endBrace + 1) : cleaned;
+  const parsed = JSON.parse(jsonSlice) as Partial<AiMealAnalysisResult>;
 
   return {
     provider: params.provider,
@@ -414,6 +450,10 @@ export const webApi = {
         },
       );
     } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('ไม่ถูกต้อง') || msg.includes('เกินโควตา')) {
+        throw err;
+      }
       // If proxy/server drops or blocks the request (e.g. Failed to fetch / 404 / 413 / 502 / 504),
       // seamlessly fall back to calling Gemini / OpenAI directly from the browser using BYOK.
       const status = (err as { status?: number }).status;

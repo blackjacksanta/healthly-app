@@ -52,6 +52,11 @@ function parseJsonObject(rawText: string): unknown {
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start !== -1 && end > start) {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  }
   return JSON.parse(cleaned);
 }
 
@@ -61,6 +66,35 @@ function stripDataUrl(input: string, fallbackMime = 'image/jpeg'): { data: strin
     return { mime: match[1], data: match[2] };
   }
   return { mime: fallbackMime, data: input };
+}
+
+async function discoverGeminiModel(apiKey: string): Promise<string | null> {
+  try {
+    const listRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      { signal: AbortSignal.timeout(10_000) },
+    );
+    if (!listRes.ok) return null;
+    const listJson = (await listRes.json()) as {
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+    };
+    const candidates = (listJson.models ?? [])
+      .filter(
+        (m) =>
+          m.name &&
+          m.supportedGenerationMethods?.includes('generateContent') &&
+          !/tts|embedding|aqa|imagen|veo|audio/i.test(m.name),
+      )
+      .map((m) => m.name!.replace(/^models\//, ''));
+    return (
+      candidates.find((n) => /flash/i.test(n) && !/lite/i.test(n)) ??
+      candidates.find((n) => /flash/i.test(n)) ??
+      candidates[0] ??
+      null
+    );
+  } catch {
+    return null;
+  }
 }
 
 async function callGemini(params: {
@@ -84,23 +118,36 @@ async function callGemini(params: {
     });
   }
 
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const sendToModel = (model: string) =>
+    fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(params.apiKey)}`,
+      {
+        method: 'POST',
+        signal: AbortSignal.timeout(25_000),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.2,
+          },
+        }),
+      },
+    );
+
+  const modelsToTry = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
   let res: Response | null = null;
   for (const model of modelsToTry) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
-    res = await fetch(url, {
-      method: 'POST',
-      signal: AbortSignal.timeout(25_000),
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
-        },
-      }),
-    });
+    res = await sendToModel(model);
     if (res.status !== 404) break;
+  }
+
+  // Future-proof fallback: query ListModels for whatever Flash/generateContent model this key supports
+  if (!res || res.status === 404) {
+    const discovered = await discoverGeminiModel(params.apiKey);
+    if (discovered) {
+      res = await sendToModel(discovered);
+    }
   }
 
   if (!res || !res.ok) {
@@ -116,10 +163,12 @@ async function callGemini(params: {
 
   const json = (await res.json()) as {
     candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
+      content?: { parts?: Array<{ text?: string; thought?: boolean }> };
     }>;
   };
-  const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+  const partsList = json.candidates?.[0]?.content?.parts ?? [];
+  const nonThought = [...partsList].reverse().find((p) => typeof p.text === 'string' && !p.thought);
+  const text = nonThought?.text ?? partsList[partsList.length - 1]?.text;
   if (!text) throw new Error('ไม่ได้รับผลลัพธ์จาก Gemini API');
   return text;
 }
