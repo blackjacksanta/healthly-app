@@ -1,17 +1,17 @@
 import type { Config } from 'tailwindcss';
 
-const oliveCreamScale = {
-  50: '#f5f5d5',
-  100: '#eaebd0',
-  200: '#c7b793',
-  300: '#a3b68a',
-  400: '#7f946a',
-  500: '#5c724a',
-  600: '#495e3c',
-  700: '#354a2f',
-  800: '#2b3d26',
-  900: '#212f1d',
-  950: '#172114',
+const nordicSageScale = {
+  50: '#F6F8F6',
+  100: '#EEF2EF',
+  200: '#DFE6E1',
+  300: '#B5CCC0',
+  400: '#6B9B84',
+  500: '#467B64',
+  600: '#356651',
+  700: '#2D5A47',
+  800: '#234738',
+  900: '#1B362B',
+  950: '#13261E',
 };
 
 const config: Config = {
@@ -19,9 +19,9 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        olive: oliveCreamScale,
-        teal: oliveCreamScale,
-        emerald: oliveCreamScale,
+        sage: nordicSageScale,
+        teal: nordicSageScale,
+        emerald: nordicSageScale,
       },
     },
   },

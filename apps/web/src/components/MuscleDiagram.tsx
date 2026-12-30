@@ -5,9 +5,9 @@ interface MuscleDiagramProps {
   compact?: boolean;
 }
 
-const ACTIVE_COLOR = '#5c724a';
-const BASE_COLOR = '#eaebd0';
-const OUTLINE_COLOR = '#c7b793';
+const ACTIVE_COLOR = '#2D5A47';
+const BASE_COLOR = '#EEF2EF';
+const OUTLINE_COLOR = '#9DB0A5';
 
 /**
  * Minimalist anatomical Front & Back body diagram highlighting targeted muscle groups.

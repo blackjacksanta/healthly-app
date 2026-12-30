@@ -46,7 +46,7 @@ function MiniCalorieRing({ consumed, target }: { consumed: number; target: numbe
   return (
     <div className="relative inline-flex h-28 w-28 shrink-0 items-center justify-center">
       <svg className="h-28 w-28 -rotate-90" viewBox="0 0 104 104">
-        <circle cx="52" cy="52" r={r} fill="none" stroke="currentColor" strokeWidth="10" className="text-[#eaebd0]" />
+        <circle cx="52" cy="52" r={r} fill="none" stroke="currentColor" strokeWidth="10" className="text-[#EEF2EF]" />
         <circle
           cx="52"
           cy="52"
@@ -57,15 +57,15 @@ function MiniCalorieRing({ consumed, target }: { consumed: number; target: numbe
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={offset}
-          className={`transition-all duration-500 ${isOver ? 'text-[#c7b793]' : 'text-[#354a2f]'}`}
+          className={`transition-all duration-500 ${isOver ? 'text-[#D9825B]' : 'text-[#2D5A47]'}`}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[10px] font-medium text-[#5c724a]">{isOver ? 'เกินเป้า' : 'เหลือ'}</span>
-        <span className="text-lg font-bold tabular-nums text-[#243320]">
+        <span className="text-[10px] font-medium text-[#5C6B64]">{isOver ? 'เกินเป้า' : 'เหลือ'}</span>
+        <span className="text-lg font-bold tabular-nums text-[#18221E]">
           {isOver ? (consumed - target).toLocaleString() : remaining.toLocaleString()}
         </span>
-        <span className="text-[10px] text-[#7b846d]">kcal</span>
+        <span className="text-[10px] text-[#7A8A82]">kcal</span>
       </div>
     </div>
   );
@@ -555,9 +555,9 @@ export default function NutritionPage() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <MacroProgress label="โปรตีน (P)" actual={actualP} target={activeMode.protein_g} barClass="bg-[#354a2f]" />
-              <MacroProgress label="คาร์บ (C)" actual={actualC} target={activeMode.carbs_g} barClass="bg-[#5c724a]" />
-              <MacroProgress label="ไขมัน (F)" actual={actualF} target={activeMode.fat_g} barClass="bg-[#c7b793]" />
+              <MacroProgress label="โปรตีน (P)" actual={actualP} target={activeMode.protein_g} barClass="bg-[#2D5A47]" />
+              <MacroProgress label="คาร์บ (C)" actual={actualC} target={activeMode.carbs_g} barClass="bg-[#6B9B84]" />
+              <MacroProgress label="ไขมัน (F)" actual={actualF} target={activeMode.fat_g} barClass="bg-[#D9825B]" />
             </div>
           </div>
         </div>
@@ -583,7 +583,7 @@ export default function NutritionPage() {
                 type="button"
                 disabled={logging}
                 onClick={() => addIntakeToTodayLog(item)}
-                className="rounded-full border border-[#c7b793]/60 bg-[#f5f5d5]/80 px-3 py-1.5 text-xs text-[#243320] transition hover:border-[#5c724a] hover:bg-[#a3b68a]/25 disabled:opacity-50"
+                className="rounded-full border border-[#DFE6E1] bg-[#EEF2EF] px-3 py-1.5 text-xs text-[#18221E] transition hover:border-[#6B9B84] hover:bg-[#DFE6E1]/70 disabled:opacity-50"
               >
                 <span className="font-medium">+ {item.label}</span>
                 <span className="ml-1.5 tabular-nums text-zinc-500">{item.kcal}</span>
@@ -766,8 +766,8 @@ export default function NutritionPage() {
                 onClick={() => setSearchSource(val)}
                 className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
                   searchSource === val
-                    ? 'border-[#354a2f] bg-[#354a2f] text-[#f5f5d5]'
-                    : 'border-[#c7b793]/60 bg-[#fdfdf7] text-[#5c724a] hover:border-[#5c724a] hover:text-[#354a2f]'
+                    ? 'border-[#2D5A47] bg-[#2D5A47] text-white'
+                    : 'border-[#DFE6E1] bg-white text-[#5C6B64] hover:border-[#6B9B84] hover:text-[#2D5A47]'
                 }`}
               >
                 {label}
@@ -931,8 +931,8 @@ export default function NutritionPage() {
                   }}
                   className={`flex flex-col overflow-hidden rounded-3xl border text-left transition ${
                     isSelected
-                      ? 'border-[#354a2f] bg-[#f5f5d5]/80 ring-1 ring-[#354a2f]'
-                      : 'border-[#c7b793]/45 bg-[#fdfdf7] shadow-[0_2px_10px_rgba(53,74,47,0.04)] hover:border-[#5c724a] hover:shadow-[0_6px_20px_rgba(53,74,47,0.09)]'
+                      ? 'border-[#2D5A47] bg-[#EEF2EF]/80 ring-1 ring-[#2D5A47]'
+                      : 'border-[#DFE6E1] bg-white shadow-[0_2px_10px_rgba(24,34,30,0.03)] hover:border-[#6B9B84] hover:shadow-[0_6px_20px_rgba(24,34,30,0.06)]'
                   }`}
                 >
                   <FoodThumbnail

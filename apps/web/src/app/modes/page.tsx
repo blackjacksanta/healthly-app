@@ -298,7 +298,7 @@ export default function ModesPage() {
               <article
                 key={mode.id}
                 className={`card-surface p-5 transition ${
-                  isActive ? 'border-[#5c724a] ring-2 ring-[#a3b68a]/40' : ''
+                  isActive ? 'border-[#2D5A47] ring-2 ring-[#6B9B84]/35' : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">

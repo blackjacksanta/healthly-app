@@ -151,7 +151,7 @@ export default function SettingsPage() {
                 className="h-14 w-14 rounded-full border border-zinc-200 object-cover"
               />
             ) : (
-              <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#354a2f] text-lg font-semibold text-[#f5f5d5]">
+              <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#2D5A47] text-lg font-semibold text-white">
                 {(account.is_anonymous ? 'G' : (account.name ?? account.email ?? 'U'))
                   .trim()
                   .slice(0, 1)

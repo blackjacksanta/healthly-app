@@ -183,8 +183,8 @@ export default function WorkoutsPage() {
                   onClick={() => toggleEquipment(opt.value)}
                   className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? 'border-[#354a2f] bg-[#354a2f] text-[#f5f5d5]'
-                      : 'border-[#c7b793]/60 bg-[#f5f5d5]/70 text-[#354a2f] hover:border-[#5c724a] hover:bg-[#a3b68a]/25'
+                      ? 'border-[#2D5A47] bg-[#2D5A47] text-white'
+                      : 'border-[#DFE6E1] bg-[#EEF2EF] text-[#18221E] hover:border-[#6B9B84] hover:text-[#2D5A47]'
                   }`}
                 >
                   {opt.short}
