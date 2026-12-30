@@ -28,6 +28,12 @@ const DAY_NAMES: Record<number, string> = {
 export default function WorkoutsPage() {
   const [activeMode, setActiveMode] = useState<PlanMode | null>(null);
   const [bodyWeightKg, setBodyWeightKg] = useState<number | null>(null);
+  const [todayDate, setTodayDate] = useState<string>('');
+  const [todayDayOfWeek, setTodayDayOfWeek] = useState<number>(0);
+  const [todayCalories, setTodayCalories] = useState<number>(0);
+  const [tdee, setTdee] = useState<number | null>(null);
+  const [workoutCompleted, setWorkoutCompleted] = useState<boolean>(false);
+  const [confirmingWorkout, setConfirmingWorkout] = useState<boolean>(false);
   const [workouts, setWorkouts] = useState<WorkoutTemplate[]>([]);
   const [selectedEquipment, setSelectedEquipment] = useState<EquipmentLevel[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,6 +52,11 @@ export default function WorkoutsPage() {
       const dash = await webApi.getDashboard();
       setActiveMode(dash.active_mode);
       setBodyWeightKg(dash.profile?.current_weight_kg ?? null);
+      setTodayDate(dash.today.date);
+      setTodayDayOfWeek(dash.today.day_of_week);
+      setTodayCalories(dash.today.log?.actual_calories ?? 0);
+      setTdee(dash.metrics?.tdee ?? null);
+      setWorkoutCompleted(Boolean(dash.today.log?.workout_completed));
       if (dash.active_mode) {
         setSelectedEquipment((prev) =>
           prev.length > 0 ? prev : [dash.active_mode!.equipment_level],
@@ -96,6 +107,30 @@ export default function WorkoutsPage() {
     }
   }
 
+  async function handleToggleWorkoutDone() {
+    if (!activeMode || !todayDate || confirmingWorkout) return;
+    setConfirmingWorkout(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = !workoutCompleted;
+      await webApi.upsertDailyLog(todayDate, {
+        mode_id: activeMode.id,
+        workout_completed: next,
+      });
+      setWorkoutCompleted(next);
+      setNotice(
+        next
+          ? 'ยืนยันการฝึกซ้อมวันนี้เรียบร้อยแล้ว — นำแคลอรีที่เผาผลาญไปรวมคำนวณพลังงานสุทธิ (Net) และหน้าภาพรวมแล้ว'
+          : 'ยกเลิกการยืนยันฝึกซ้อมวันนี้แล้ว',
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ไม่สามารถยืนยันการฝึกซ้อมได้');
+    } finally {
+      setConfirmingWorkout(false);
+    }
+  }
+
   async function handleReschedule(templateId: string, dayOfWeek: number) {
     await webApi.rescheduleWorkout(templateId, dayOfWeek);
     setNotice(`เลื่อนวันฝึกไปเป็นวัน${DAY_NAMES[dayOfWeek]}แล้ว`);
@@ -135,9 +170,96 @@ export default function WorkoutsPage() {
     (sum, wt) => sum + estimateWorkoutCalories(wt.exercises ?? [], bodyWeightKg),
     0,
   );
+  const totalExercises = workouts.reduce((sum, wt) => sum + (wt.exercises?.length ?? 0), 0);
+  const todayWorkout = workouts.find((wt) => wt.day_of_week === todayDayOfWeek) ?? null;
+  const todayPlannedBurn = todayWorkout
+    ? estimateWorkoutCalories(todayWorkout.exercises ?? [], bodyWeightKg)
+    : 0;
+  const todayActiveBurn = workoutCompleted ? todayPlannedBurn : 0;
+  const netKcal = Math.max(0, todayCalories - todayActiveBurn);
+  const diffVsTdee = tdee !== null ? netKcal - tdee : null;
 
   return (
     <div className="space-y-6">
+      {/* Total Energy & Workout Summary Card */}
+      <section className="card-surface p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[#5C6B64]">
+              สรุปผลรวมการฝึกซ้อมและแคลอรีวันนี้
+            </p>
+            <h2 className="mt-0.5 text-lg font-semibold text-[#18221E]">
+              {todayWorkout
+                ? `วันนี้ (วัน${DAY_NAMES[todayDayOfWeek]}): ${todayWorkout.split_name}`
+                : `วันนี้ (วัน${DAY_NAMES[todayDayOfWeek] ?? '-'}): วันพัก / Recovery`}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            disabled={confirmingWorkout}
+            onClick={handleToggleWorkoutDone}
+            className={`shrink-0 rounded-full px-5 py-2.5 text-xs font-semibold transition ${
+              workoutCompleted
+                ? 'bg-[#EEF2EF] text-[#2D5A47] ring-1 ring-[#6B9B84] hover:bg-[#DFE6E1]'
+                : 'bg-[#2D5A47] text-white hover:bg-[#234738]'
+            } disabled:opacity-50`}
+          >
+            {confirmingWorkout
+              ? 'กำลังบันทึก...'
+              : workoutCompleted
+                ? 'ยืนยันฝึกซ้อมวันนี้แล้ว (กดเพื่อยกเลิก)'
+                : 'ยืนยันฝึกซ้อมวันนี้เสร็จแล้ว'}
+          </button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
+            <p className="text-[11px] font-medium text-[#5C6B64]">กินไปแล้ววันนี้</p>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-[#18221E]">
+              {todayCalories.toLocaleString()} <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
+            <p className="text-[11px] font-medium text-[#5C6B64]">
+              {workoutCompleted ? 'เผาผลาญวันนี้ (ยืนยันแล้ว)' : 'เผาผลาญวันนี้ (ตามแผน)'}
+            </p>
+            <p
+              className={`mt-0.5 text-xl font-bold tabular-nums ${
+                workoutCompleted ? 'text-[#2D5A47]' : 'text-[#18221E]'
+              }`}
+            >
+              {workoutCompleted ? `-${todayActiveBurn.toLocaleString()}` : `~${todayPlannedBurn.toLocaleString()}`}{' '}
+              <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
+            <p className="text-[11px] font-medium text-[#5C6B64]">พลังงานสุทธิ (Net)</p>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-[#18221E]">
+              {netKcal.toLocaleString()} <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
+            </p>
+            {diffVsTdee !== null && (
+              <p
+                className={`mt-0.5 text-[11px] font-medium tabular-nums ${
+                  diffVsTdee > 0 ? 'text-[#C26E48]' : 'text-[#2D5A47]'
+                }`}
+              >
+                {diffVsTdee > 0 ? `เกินดุล +${diffVsTdee}` : `ขาดดุล ${diffVsTdee}`} vs TDEE
+              </p>
+            )}
+          </div>
+          <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
+            <p className="text-[11px] font-medium text-[#5C6B64]">เผาผลาญรวมทั้งสัปดาห์</p>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-[#2D5A47]">
+              ~{weeklyBurn.toLocaleString()} <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#5C6B64]">
+              {workouts.length} วัน · {totalExercises} ท่าฝึกทั้งหมด
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Header + Flexible Multi-Equipment Selector */}
       <section className="card-surface space-y-5 p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -222,6 +344,11 @@ export default function WorkoutsPage() {
                       <p className="text-[11px] font-medium text-teal-800">
                         วัน{DAY_NAMES[wt.day_of_week] ?? wt.day_of_week}
                       </p>
+                      {wt.day_of_week === todayDayOfWeek && (
+                        <span className="rounded-full bg-[#2D5A47] px-2 py-0.5 text-[10px] font-semibold text-white">
+                          วันนี้
+                        </span>
+                      )}
                       <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-700">
                         เผาผลาญ ~{dayKcal} kcal
                       </span>
