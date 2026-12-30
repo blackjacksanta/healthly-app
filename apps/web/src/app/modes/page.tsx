@@ -141,7 +141,7 @@ export default function ModesPage() {
         <button
           type="button"
           onClick={openCreate}
-          className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="btn-primary"
         >
           + สร้างโหมดใหม่
         </button>
@@ -161,7 +161,7 @@ export default function ModesPage() {
       {showForm && (
         <form
           onSubmit={handleSave}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          className="card-surface p-6"
         >
           <h2 className="text-lg font-bold text-slate-900">
             {editingId ? 'แก้ไขโหมดแผนการ' : 'สร้างโหมดแผนการใหม่'}
@@ -267,13 +267,13 @@ export default function ModesPage() {
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              className="btn-secondary"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              className="btn-primary"
             >
               บันทึก
             </button>
@@ -297,8 +297,8 @@ export default function ModesPage() {
             return (
               <article
                 key={mode.id}
-                className={`rounded-2xl border bg-white p-5 shadow-sm transition ${
-                  isActive ? 'border-emerald-500 ring-2 ring-emerald-100' : 'border-slate-200'
+                className={`card-surface p-5 transition ${
+                  isActive ? 'border-[#5c724a] ring-2 ring-[#a3b68a]/40' : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -337,7 +337,7 @@ export default function ModesPage() {
                     <button
                       type="button"
                       onClick={() => handleActivate(mode)}
-                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                      className="btn-primary px-3.5 py-1.5 text-xs"
                     >
                       ใช้โหมดนี้
                     </button>

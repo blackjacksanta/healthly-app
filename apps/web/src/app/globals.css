@@ -8,40 +8,40 @@
   }
 
   body {
-    @apply bg-[#F7F8F5] text-[#18221D] antialiased;
+    @apply bg-[#f5f5d5] text-[#243320] antialiased;
   }
 }
 
 @layer components {
   .card-surface {
-    @apply rounded-3xl border border-[#E6EBE4] bg-white shadow-[0_2px_12px_rgba(24,34,29,0.04)];
+    @apply rounded-3xl border border-[#c7b793]/45 bg-[#fdfdf7] shadow-[0_2px_14px_rgba(53,74,47,0.06)];
   }
 
   .card-soft {
-    @apply rounded-2xl border border-[#E6EBE4] bg-[#F2F5F0];
+    @apply rounded-2xl border border-[#c7b793]/40 bg-[#f5f5d5]/70;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-full bg-[#1D4E3E] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#163D30] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-full bg-[#354a2f] px-5 py-2.5 text-sm font-semibold text-[#f5f5d5] transition hover:bg-[#5c724a] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-full border border-[#D4DDD3] bg-white px-4 py-2.5 text-sm font-medium text-[#18221D] transition hover:bg-[#F2F5F0] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-full border border-[#c7b793]/70 bg-[#fdfdf7] px-4 py-2.5 text-sm font-medium text-[#354a2f] transition hover:border-[#5c724a] hover:bg-[#f5f5d5] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-accent {
-    @apply inline-flex items-center justify-center rounded-full bg-[#D96B43] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#C25A35] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-full bg-[#5c724a] px-5 py-2.5 text-sm font-semibold text-[#f5f5d5] transition hover:bg-[#354a2f] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .input-field {
-    @apply w-full rounded-2xl border border-[#DCE3DA] bg-[#FBFCFA] px-4 py-2.5 text-sm text-[#18221D] placeholder:text-[#86938B] focus:border-[#1D4E3E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4E3E]/15;
+    @apply w-full rounded-2xl border border-[#c7b793]/65 bg-[#fafae8] px-4 py-2.5 text-sm text-[#243320] placeholder:text-[#7b846d] focus:border-[#5c724a] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#a3b68a]/35;
   }
 
   .pill-active {
-    @apply border-[#1D4E3E] bg-[#1D4E3E] text-white;
+    @apply border-[#354a2f] bg-[#354a2f] text-[#f5f5d5];
   }
 
   .pill-idle {
-    @apply border-[#DCE3DA] bg-white text-[#4A5750] hover:border-[#1D4E3E]/50 hover:text-[#1D4E3E];
+    @apply border-[#c7b793]/60 bg-[#fdfdf7] text-[#4c5d41] hover:border-[#5c724a] hover:text-[#354a2f];
   }
 }
