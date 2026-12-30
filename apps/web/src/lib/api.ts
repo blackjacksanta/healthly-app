@@ -68,7 +68,7 @@ export interface DashboardResponse {
   weekly_review: WeeklyReviewResult | null;
 }
 
-const AI_FALLBACK_PROMPT = `คุณเป็นนักโภชนาการผู้ช่วยวิเคราะห์อาหารสำหรับแอป Healthy APP
+const AI_FALLBACK_PROMPT = `คุณเป็นนักโภชนาการผู้ช่วยวิเคราะห์อาหารสำหรับแอป PuenKhumKal (เพื่อนคุมแคล)
 วิเคราะห์อาหารจากรูปภาพและ/หรือข้อความที่ได้รับ แล้วตอบกลับเป็น JSON เท่านั้น ตามโครงสร้างนี้:
 {"meal_name":"ชื่อเมนูภาษาไทย","estimated_grams":300,"kcal":480,"protein_g":28,"carbs_g":55,"fat_g":16,"confidence":"medium","items":[{"name":"วัตถุดิบ","grams":150,"kcal":200}],"note":"หมายเหตุสั้นๆ"}`;
 

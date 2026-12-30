@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
-import { IconApple, IconGoogle } from '@/components/Icons';
+import { AppLogo, IconApple, IconGoogle } from '@/components/Icons';
 import { webApi } from '@/lib/api';
 
 export default function LoginPage() {
@@ -58,14 +58,12 @@ export default function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2D5A47] text-sm font-bold tracking-wider text-white shadow-sm shadow-[#2D5A47]/20">
-            HA
-          </div>
+          <AppLogo className="mx-auto mb-4 h-14 w-14 rounded-2xl shadow-md shadow-[#2D5A47]/20" />
           <h1 className="text-2xl font-bold tracking-tight text-[#18221E]">
-            เข้าสู่ระบบ Healthy APP
+            เข้าสู่ระบบ PuenKhumKal
           </h1>
           <p className="mt-2 text-sm text-[#5C6B64]">
-            ระบบบันทึกและวางแผนโภชนาการและการฝึกซ้อมส่วนบุคคล
+            เพื่อนคุมแคลและวางแผนการกินกับการออกกำลังกายของคุณ
           </p>
         </div>
 

@@ -3,8 +3,8 @@ import { AppShell } from '@/components/AppShell';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Healthy APP — Training & Nutrition Log',
-  description: 'ระบบบันทึกและวางแผนโภชนาการและการฝึกซ้อมส่วนบุคคล',
+  title: 'PuenKhumKal — เพื่อนคุมแคล',
+  description: 'เพื่อนคุมแคลและวางแผนการกินกับการออกกำลังกายแบบเข้าถึงง่าย',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

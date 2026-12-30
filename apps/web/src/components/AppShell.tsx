@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
+  AppLogo,
   IconChart,
   IconDumbbell,
   IconHome,
@@ -53,15 +54,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-[#DFE6E1]/80 bg-[#F6F8F6]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-[#2D5A47] text-xs font-bold tracking-wider text-white shadow-sm shadow-[#2D5A47]/20">
-              HA
-            </span>
+            <AppLogo className="h-9 w-9 shrink-0 shadow-sm shadow-[#2D5A47]/20 rounded-[10px]" />
             <div className="leading-none">
               <span className="block text-[15px] font-bold tracking-tight text-[#18221E]">
-                Healthy APP
+                PuenKhumKal
               </span>
               <span className="mt-0.5 hidden text-[11px] font-medium text-[#5C6B64] sm:block">
-                Fresh Meal &amp; Training Planner
+                เพื่อนคุมแคล &amp; วางแผนฝึก
               </span>
             </div>
           </Link>
