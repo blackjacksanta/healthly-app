@@ -26,6 +26,7 @@ export default function ModesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [selectedEquipment, setSelectedEquipment] = useState<EquipmentLevel[]>(['full_gym']);
 
   async function loadModes() {
     setLoading(true);
@@ -50,6 +51,7 @@ export default function ModesPage() {
   function openCreate() {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setSelectedEquipment(['full_gym']);
     setShowForm(true);
   }
 
@@ -65,7 +67,18 @@ export default function ModesPage() {
       meal_count_per_day: String(mode.meal_count_per_day),
       is_pinned: mode.is_pinned,
     });
+    setSelectedEquipment([mode.equipment_level]);
     setShowForm(true);
+  }
+
+  function toggleEquipment(value: EquipmentLevel) {
+    setSelectedEquipment((prev) => {
+      if (prev.includes(value)) {
+        if (prev.length === 1) return prev;
+        return prev.filter((eq) => eq !== value);
+      }
+      return [...prev, value];
+    });
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -74,6 +87,7 @@ export default function ModesPage() {
     setNotice(null);
     try {
       const targetCalories = form.target_calories ? Number(form.target_calories) : undefined;
+      const primaryEquipment = selectedEquipment[0] ?? form.equipment_level;
       if (editingId) {
         await webApi.updateMode(editingId, {
           name: form.name.trim(),
@@ -81,23 +95,37 @@ export default function ModesPage() {
           target_calories: targetCalories,
           workout_days_per_week: Number(form.workout_days_per_week),
           session_duration_min: Number(form.session_duration_min),
-          equipment_level: form.equipment_level,
+          equipment_level: primaryEquipment,
           meal_count_per_day: Number(form.meal_count_per_day),
           is_pinned: form.is_pinned,
         });
-        setNotice(`อัปเดตโหมด "${form.name}" เรียบร้อยแล้ว`);
+        if (selectedEquipment.length > 1) {
+          await webApi.generateModePlan(editingId, selectedEquipment);
+        }
+        setNotice(
+          selectedEquipment.length > 1
+            ? `อัปเดตโหมด "${form.name}" และคำนวณตารางซ้อมจากอุปกรณ์ ${selectedEquipment.length} ประเภทแล้ว`
+            : `อัปเดตโหมด "${form.name}" เรียบร้อยแล้ว`,
+        );
       } else {
-        await webApi.createMode({
+        const created = await webApi.createMode({
           name: form.name.trim() || 'New Mode',
           goal_type: form.goal_type,
           target_calories: targetCalories,
           workout_days_per_week: Number(form.workout_days_per_week),
           session_duration_min: Number(form.session_duration_min),
-          equipment_level: form.equipment_level,
+          equipment_level: primaryEquipment,
           meal_count_per_day: Number(form.meal_count_per_day),
           is_pinned: form.is_pinned,
         });
-        setNotice(`สร้างโหมด "${form.name}" เรียบร้อยแล้ว`);
+        if (selectedEquipment.length > 1) {
+          await webApi.generateModePlan(created.mode.id, selectedEquipment);
+        }
+        setNotice(
+          selectedEquipment.length > 1
+            ? `สร้างโหมด "${form.name}" และคำนวณตารางซ้อมจากอุปกรณ์ ${selectedEquipment.length} ประเภทแล้ว`
+            : `สร้างโหมด "${form.name}" เรียบร้อยแล้ว`,
+        );
       }
       setShowForm(false);
       await loadModes();
@@ -203,22 +231,33 @@ export default function ModesPage() {
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
             </label>
-            <label className="block text-sm font-medium text-slate-700">
-              อุปกรณ์
-              <select
-                value={form.equipment_level}
-                onChange={(e) =>
-                  setForm({ ...form, equipment_level: e.target.value as EquipmentLevel })
-                }
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              >
-                {EQUIPMENT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="sm:col-span-2">
+              <p className="text-sm font-medium text-slate-700">
+                อุปกรณ์ที่มี (เลือกได้หลายข้อเพื่อผสมท่าฝึกในตาราง)
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {EQUIPMENT_OPTIONS.map((opt) => {
+                  const active = selectedEquipment.includes(opt.value);
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => toggleEquipment(opt.value)}
+                      className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                        active
+                          ? 'border-[#2D5A47] bg-[#2D5A47] text-white'
+                          : 'border-[#DFE6E1] bg-[#EEF2EF] text-[#18221E] hover:border-[#6B9B84] hover:text-[#2D5A47]'
+                      }`}
+                    >
+                      {opt.short}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-1.5 text-[11px] text-[#5C6B64]">
+                เลือกไว้ {selectedEquipment.length} ประเภท · ระบบจะสลับและผสมท่าฝึกจากอุปกรณ์ที่เลือกทั้งหมดอัตโนมัติ (ไม่มีผลต่อเป้าหมาย BMR/TDEE)
+              </p>
+            </div>
             <label className="block text-sm font-medium text-slate-700">
               วันซ้อม / สัปดาห์
               <input
