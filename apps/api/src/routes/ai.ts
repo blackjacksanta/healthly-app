@@ -3,8 +3,10 @@ import { z } from 'zod';
 import { requireAuth } from '../lib/auth.js';
 
 const analyzeBodySchema = z.object({
+  provider: z.enum(['gemini', 'openai']).optional(),
+  api_key: z.string().max(300).optional(),
   text: z.string().max(500).optional(),
-  image_base64: z.string().max(6_500_000).optional(), // base64 without or with data URL prefix
+  image_base64: z.string().max(6_500_000).optional(),
   mime_type: z.string().max(60).optional(),
 });
 
@@ -82,28 +84,34 @@ async function callGemini(params: {
     });
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(params.apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    signal: AbortSignal.timeout(25_000),
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.2,
-      },
-    }),
-  });
+  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  let res: Response | null = null;
+  for (const model of modelsToTry) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
+    res = await fetch(url, {
+      method: 'POST',
+      signal: AbortSignal.timeout(25_000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.2,
+        },
+      }),
+    });
+    if (res.status !== 404) break;
+  }
 
-  if (!res.ok) {
-    if (res.status === 400 || res.status === 403) {
+  if (!res || !res.ok) {
+    const status = res?.status ?? 502;
+    if (status === 400 || status === 403) {
       throw new Error('Gemini API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน');
     }
-    if (res.status === 429) {
+    if (status === 429) {
       throw new Error('Gemini API เกินโควตาชั่วคราว กรุณาลองใหม่อีกสักครู่');
     }
-    throw new Error(`Gemini API ตอบกลับผิดพลาด (HTTP ${res.status})`);
+    throw new Error(`Gemini API ตอบกลับผิดพลาด (HTTP ${status})`);
   }
 
   const json = (await res.json()) as {
@@ -179,23 +187,35 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
    */
   app.post(
     '/api/ai/analyze-meal',
-    { preHandler: requireAuth, bodyLimit: 7 * 1024 * 1024 },
+    { preHandler: requireAuth, bodyLimit: 10 * 1024 * 1024 },
     async (request, reply) => {
-      const rawKey = request.headers['x-ai-api-key'];
-      const rawProvider = request.headers['x-ai-provider'];
-      const apiKey = typeof rawKey === 'string' ? rawKey.trim() : '';
-      const provider = rawProvider === 'openai' ? 'openai' : 'gemini';
-
-      if (!apiKey || apiKey.length < 10) {
+      const parsed = analyzeBodySchema.safeParse(request.body);
+      if (!parsed.success) {
         return reply.status(400).send({
           error: 'Bad Request',
-          message: 'กรุณากรอก API Key ของคุณก่อนเริ่มวิเคราะห์อาหาร',
+          message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง หรือรูปภาพมีขนาดใหญ่เกินไป',
           statusCode: 400,
         });
       }
 
-      const parsed = analyzeBodySchema.safeParse(request.body);
-      if (!parsed.success || (!parsed.data.text?.trim() && !parsed.data.image_base64)) {
+      const rawHeaderKey = request.headers['x-ai-api-key'];
+      const rawHeaderProvider = request.headers['x-ai-provider'];
+      // Sanitize invisible whitespace/non-ASCII characters from pasted API keys
+      const rawKey =
+        parsed.data.api_key ?? (typeof rawHeaderKey === 'string' ? rawHeaderKey : '');
+      const apiKey = rawKey.replace(/[^\x21-\x7E]/g, '').trim();
+      const provider =
+        parsed.data.provider ?? (rawHeaderProvider === 'openai' ? 'openai' : 'gemini');
+
+      if (!apiKey || apiKey.length < 10) {
+        return reply.status(400).send({
+          error: 'Bad Request',
+          message: 'กรุณากรอก API Key ที่ถูกต้องก่อนเริ่มวิเคราะห์อาหาร',
+          statusCode: 400,
+        });
+      }
+
+      if (!parsed.data.text?.trim() && !parsed.data.image_base64) {
         return reply.status(400).send({
           error: 'Bad Request',
           message: 'กรุณาแนบรูปภาพอาหารหรือพิมพ์ชื่อเมนูอย่างน้อย 1 อย่าง',

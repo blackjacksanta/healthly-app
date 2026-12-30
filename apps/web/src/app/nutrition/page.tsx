@@ -625,25 +625,7 @@ export default function NutritionPage() {
         </div>
       )}
 
-      {/* 2. AI Meal Analyzer (BYOK — Gemini / OpenAI) */}
-      <AiMealAnalyzerCard
-        mealOrders={mealGroups.map((g) => g.meal_order)}
-        defaultMealOrder={targetMealOrder}
-        onAddToMeal={async (payload) => {
-          await webApi.addMealItem(activeMode.id, payload);
-          setNotice(`เพิ่ม "${payload.meal_name}" เข้ามื้อที่ ${payload.meal_order} เรียบร้อยแล้ว`);
-          await loadAll();
-        }}
-        onLogToday={async (payload) => {
-          await addIntakeToTodayLog(payload);
-        }}
-        onFoodSavedToDb={() => {
-          // Force refresh local food search results if user has a query
-          setSearchSource('local');
-        }}
-      />
-
-      {/* 3. Grouped Meal Slots (Multiple dishes allowed per meal!) */}
+      {/* 2. Grouped Meal Slots (Multiple dishes allowed per meal!) */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-zinc-950">
@@ -739,6 +721,24 @@ export default function NutritionPage() {
           })}
         </div>
       </section>
+
+      {/* 3. AI Meal Analyzer (BYOK — Gemini / OpenAI) */}
+      <AiMealAnalyzerCard
+        mealOrders={mealGroups.map((g) => g.meal_order)}
+        defaultMealOrder={targetMealOrder}
+        onAddToMeal={async (payload) => {
+          await webApi.addMealItem(activeMode.id, payload);
+          setNotice(`เพิ่ม "${payload.meal_name}" เข้ามื้อที่ ${payload.meal_order} เรียบร้อยแล้ว`);
+          await loadAll();
+        }}
+        onLogToday={async (payload) => {
+          await addIntakeToTodayLog(payload);
+        }}
+        onFoodSavedToDb={() => {
+          // Force refresh local food search results if user has a query
+          setSearchSource('local');
+        }}
+      />
 
       {/* 3. Free-Text & Visual Hybrid Food Explorer */}
       <section ref={explorerRef} className="card-surface space-y-4 p-6">

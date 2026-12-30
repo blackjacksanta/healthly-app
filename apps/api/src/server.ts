@@ -17,6 +17,7 @@ async function bootstrap() {
   const app = Fastify({
     logger: { level: config.isProduction ? 'info' : 'debug' },
     trustProxy: true,
+    bodyLimit: 10 * 1024 * 1024,
   });
 
   // Automatically apply pending SQL migrations before accepting traffic

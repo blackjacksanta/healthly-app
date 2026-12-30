@@ -12,7 +12,7 @@ const CONFIDENCE_LABEL: Record<AiMealAnalysisResult['confidence'], { label: stri
   low: { label: 'ความมั่นใจต่ำ (ควรตรวจตัวเลข)', cls: 'bg-red-50 text-red-700' },
 };
 
-function compressImageToDataUrl(file: File, maxWidth = 1024, quality = 0.78): Promise<string> {
+function compressImageToDataUrl(file: File, maxWidth = 768, quality = 0.7): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์รูปภาพได้'));

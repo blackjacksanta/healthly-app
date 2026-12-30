@@ -68,6 +68,126 @@ export interface DashboardResponse {
   weekly_review: WeeklyReviewResult | null;
 }
 
+const AI_FALLBACK_PROMPT = `คุณเป็นนักโภชนาการผู้ช่วยวิเคราะห์อาหารสำหรับแอป Healthy APP
+วิเคราะห์อาหารจากรูปภาพและ/หรือข้อความที่ได้รับ แล้วตอบกลับเป็น JSON เท่านั้น ตามโครงสร้างนี้:
+{"meal_name":"ชื่อเมนูภาษาไทย","estimated_grams":300,"kcal":480,"protein_g":28,"carbs_g":55,"fat_g":16,"confidence":"medium","items":[{"name":"วัตถุดิบ","grams":150,"kcal":200}],"note":"หมายเหตุสั้นๆ"}`;
+
+async function directBrowserAiFallback(params: {
+  provider: 'gemini' | 'openai';
+  apiKey: string;
+  text?: string;
+  imageBase64?: string;
+}): Promise<{ provider: 'gemini' | 'openai'; result: AiMealAnalysisResult }> {
+  const cleanKey = params.apiKey.replace(/[^\x21-\x7E]/g, '').trim();
+  const strip = (s: string) => {
+    const m = s.match(/^data:([^;]+);base64,(.+)$/);
+    return m && m[1] && m[2] ? { mime: m[1], data: m[2] } : { mime: 'image/jpeg', data: s };
+  };
+
+  let rawText = '';
+  if (params.provider === 'gemini') {
+    const parts: Array<Record<string, unknown>> = [
+      { text: `${AI_FALLBACK_PROMPT}\n\nข้อมูลจากผู้ใช้: ${params.text?.trim() || 'วิเคราะห์จากรูปภาพอาหาร'}` },
+    ];
+    if (params.imageBase64) {
+      const img = strip(params.imageBase64);
+      parts.push({ inline_data: { mime_type: img.mime, data: img.data } });
+    }
+    let res: Response | null = null;
+    try {
+      for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+        res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+            }),
+          },
+        );
+        if (res.status !== 404) break;
+      }
+    } catch {
+      throw new Error('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ AI ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือปิด AdBlock ชั่วคราว');
+    }
+    if (!res || !res.ok) {
+      throw new Error(
+        res?.status === 400 || res?.status === 403
+          ? 'Gemini API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน'
+          : res?.status === 429
+            ? 'Gemini API เกินโควตาชั่วคราว กรุณาลองใหม่อีกสักครู่'
+            : `เชื่อมต่อ Gemini API ไม่สำเร็จ (HTTP ${res?.status ?? 'network'})`,
+      );
+    }
+    const json = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  } else {
+    const content: Array<Record<string, unknown>> = [
+      { type: 'text', text: params.text?.trim() || 'วิเคราะห์อาหารจากรูปภาพและตอบเป็น JSON' },
+    ];
+    if (params.imageBase64) {
+      const img = strip(params.imageBase64);
+      content.push({ type: 'image_url', image_url: { url: `data:${img.mime};base64,${img.data}` } });
+    }
+    let res: Response;
+    try {
+      res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cleanKey}`,
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          temperature: 0.2,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: AI_FALLBACK_PROMPT },
+            { role: 'user', content },
+          ],
+        }),
+      });
+    } catch {
+      throw new Error('ไม่สามารถเชื่อมต่อ OpenAI API ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือ Deploy ฝั่ง API ใหม่');
+    }
+    if (!res.ok) {
+      throw new Error(
+        res.status === 401 || res.status === 403
+          ? 'OpenAI API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน'
+          : res.status === 429
+            ? 'OpenAI API เกินโควตาชั่วคราว กรุณาลองใหม่อีกสักครู่'
+            : `เชื่อมต่อ OpenAI API ไม่สำเร็จ (HTTP ${res.status})`,
+      );
+    }
+    const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    rawText = json.choices?.[0]?.message?.content ?? '';
+  }
+
+  const parsed = JSON.parse(
+    rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim(),
+  ) as Partial<AiMealAnalysisResult>;
+
+  return {
+    provider: params.provider,
+    result: {
+      meal_name: String(parsed.meal_name || 'เมนูอาหาร'),
+      estimated_grams: Number(parsed.estimated_grams) || 250,
+      kcal: Number(parsed.kcal) || 0,
+      protein_g: Number(parsed.protein_g) || 0,
+      carbs_g: Number(parsed.carbs_g) || 0,
+      fat_g: Number(parsed.fat_g) || 0,
+      confidence:
+        parsed.confidence === 'high' || parsed.confidence === 'low' ? parsed.confidence : 'medium',
+      items: Array.isArray(parsed.items) ? parsed.items : [],
+      note: String(parsed.note || 'ค่าประมาณการจาก AI ควรตรวจสอบตัวเลขก่อนบันทึก'),
+    },
+  };
+}
+
 let refreshPromise: Promise<boolean> | null = null;
 
 async function silentRefresh(): Promise<boolean> {
@@ -271,28 +391,38 @@ export const webApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  analyzeMealWithAi: (params: {
+  analyzeMealWithAi: async (params: {
     provider: 'gemini' | 'openai';
     apiKey: string;
     text?: string;
     imageBase64?: string;
     mimeType?: string;
-  }) =>
-    apiFetch<{ provider: 'gemini' | 'openai'; result: AiMealAnalysisResult }>(
-      '/api/ai/analyze-meal',
-      {
-        method: 'POST',
-        headers: {
-          'x-ai-provider': params.provider,
-          'x-ai-api-key': params.apiKey,
+  }) => {
+    const cleanKey = params.apiKey.replace(/[^\x21-\x7E]/g, '').trim();
+    try {
+      return await apiFetch<{ provider: 'gemini' | 'openai'; result: AiMealAnalysisResult }>(
+        '/api/ai/analyze-meal',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            provider: params.provider,
+            api_key: cleanKey,
+            text: params.text,
+            image_base64: params.imageBase64,
+            mime_type: params.mimeType,
+          }),
         },
-        body: JSON.stringify({
-          text: params.text,
-          image_base64: params.imageBase64,
-          mime_type: params.mimeType,
-        }),
-      },
-    ),
+      );
+    } catch (err) {
+      // If proxy/server drops or blocks the request (e.g. Failed to fetch / 404 / 413 / 502 / 504),
+      // seamlessly fall back to calling Gemini / OpenAI directly from the browser using BYOK.
+      const status = (err as { status?: number }).status;
+      if (!status || status === 404 || status === 413 || status >= 500) {
+        return directBrowserAiFallback({ ...params, apiKey: cleanKey });
+      }
+      throw err;
+    }
+  },
   deleteMealItem: (mealId: string) =>
     apiFetch<void>(`/api/meals/${mealId}`, { method: 'DELETE' }),
   swapMeal: (
