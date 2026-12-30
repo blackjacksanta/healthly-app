@@ -27,6 +27,8 @@ async function bootstrap() {
   await app.register(cors, {
     origin: config.corsOrigins,
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-ai-api-key', 'x-ai-provider'],
   });
 
   await app.register(cookie);
