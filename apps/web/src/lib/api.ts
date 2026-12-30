@@ -148,8 +148,9 @@ async function directBrowserAiFallback(params: {
           }
         }
       }
-    } catch {
-      throw new Error('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ AI ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือปิด AdBlock ชั่วคราว');
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      throw new Error(`ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ AI ได้${detail} กรุณาตรวจสอบอินเทอร์เน็ตหรือปิดตัวบล็อกโฆษณาชั่วคราว`);
     }
     if (!res || !res.ok) {
       throw new Error(
@@ -449,18 +450,52 @@ export const webApi = {
     mimeType?: string;
   }) => {
     const cleanKey = params.apiKey.replace(/[^\x21-\x7E]/g, '').trim();
+    const bodyPayload = JSON.stringify({
+      provider: params.provider,
+      api_key: cleanKey,
+      text: params.text,
+      image_base64: params.imageBase64,
+      mime_type: params.mimeType,
+    });
+
+    // 1. Prefer same-origin Next.js server proxy first (fixes iOS Safari CORS/ITP/AdBlock issues).
+    try {
+      const sameOriginRes = await fetch('/api/ai/analyze-meal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: bodyPayload,
+      });
+      if (sameOriginRes.ok) {
+        return (await sameOriginRes.json()) as {
+          provider: 'gemini' | 'openai';
+          result: AiMealAnalysisResult;
+        };
+      }
+      const errJson = (await sameOriginRes.json().catch(() => null)) as { message?: string } | null;
+      if (sameOriginRes.status === 400 || errJson?.message) {
+        throw new Error(errJson?.message ?? `AI request failed (${sameOriginRes.status})`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (
+        msg.includes('ไม่ถูกต้อง') ||
+        msg.includes('เกินโควตา') ||
+        msg.includes('ผู้ใช้งานหนาแน่น') ||
+        msg.includes('กรุณากรอก API Key') ||
+        msg.includes('กรุณาแนบรูปภาพ')
+      ) {
+        throw err;
+      }
+      // Fall through to healthy-api proxy below if same-origin route unavailable
+    }
+
+    // 2. Fallback to healthy-api proxy
     try {
       return await apiFetch<{ provider: 'gemini' | 'openai'; result: AiMealAnalysisResult }>(
         '/api/ai/analyze-meal',
         {
           method: 'POST',
-          body: JSON.stringify({
-            provider: params.provider,
-            api_key: cleanKey,
-            text: params.text,
-            image_base64: params.imageBase64,
-            mime_type: params.mimeType,
-          }),
+          body: bodyPayload,
         },
       );
     } catch (err) {
@@ -472,8 +507,7 @@ export const webApi = {
       ) {
         throw err;
       }
-      // If proxy/server drops or blocks the request (e.g. Failed to fetch / 404 / 413 / 502 / 504),
-      // seamlessly fall back to calling Gemini / OpenAI directly from the browser using BYOK.
+      // 3. Final fallback: direct browser request
       const status = (err as { status?: number }).status;
       if (!status || status === 404 || status === 413 || status >= 500) {
         return directBrowserAiFallback({ ...params, apiKey: cleanKey });

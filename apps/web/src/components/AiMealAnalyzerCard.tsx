@@ -14,16 +14,18 @@ const CONFIDENCE_LABEL: Record<AiMealAnalysisResult['confidence'], { label: stri
 
 function compressImageToDataUrl(file: File, maxWidth = 768, quality = 0.7): Promise<string> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์รูปภาพได้'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('ไฟล์รูปภาพไม่ถูกต้อง'));
-      img.onload = () => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('ไฟล์รูปภาพไม่ถูกต้อง หรือ Safari ไม่รองรับรูปแบบไฟล์นี้'));
+    };
+    img.onload = () => {
+      try {
         const scale = img.width > maxWidth ? maxWidth / img.width : 1;
         const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           reject(new Error('ไม่สามารถย่อรูปภาพได้'));
@@ -31,10 +33,11 @@ function compressImageToDataUrl(file: File, maxWidth = 768, quality = 0.7): Prom
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = String(reader.result);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
     };
-    reader.readAsDataURL(file);
+    img.src = objectUrl;
   });
 }
 
