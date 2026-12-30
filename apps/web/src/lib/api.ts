@@ -94,6 +94,8 @@ async function directBrowserAiFallback(params: {
       parts.push({ inline_data: { mime_type: img.mime, data: img.data } });
     }
     let res: Response | null = null;
+    const isRetryable = (s: number) => s === 404 || s === 408 || s === 429 || s >= 500;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const sendGemini = (model: string) =>
       fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`,
@@ -107,11 +109,15 @@ async function directBrowserAiFallback(params: {
         },
       );
     try {
-      for (const model of ['gemini-flash-latest', 'gemini-flash-lite-latest']) {
+      const tried = new Set<string>();
+      // In browser fallback, try flash-lite first since flagship flash may already be returning 503
+      for (const model of ['gemini-flash-lite-latest', 'gemini-flash-latest']) {
+        tried.add(model);
         res = await sendGemini(model);
-        if (res.status !== 404) break;
+        if (res.ok || !isRetryable(res.status)) break;
+        await wait(600);
       }
-      if (!res || res.status === 404) {
+      if (!res || (!res.ok && isRetryable(res.status))) {
         const listRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`,
         );
@@ -124,15 +130,21 @@ async function directBrowserAiFallback(params: {
               (m) =>
                 m.name &&
                 m.supportedGenerationMethods?.includes('generateContent') &&
-                !/tts|embedding|aqa|imagen|veo|audio/i.test(m.name),
+                !/tts|embedding|aqa|imagen|veo|audio|robotics|computer-use/i.test(m.name),
             )
             .map((m) => m.name!.replace(/^models\//, ''));
-          const picked =
-            candidates.find((n) => /flash/i.test(n) && !/lite/i.test(n)) ??
-            candidates.find((n) => /flash/i.test(n)) ??
-            candidates[0];
-          if (picked) {
-            res = await sendGemini(picked);
+          const ordered = [
+            ...candidates.filter((n) => /flash/i.test(n) && /lite/i.test(n)),
+            ...candidates.filter((n) => /flash/i.test(n) && !/lite/i.test(n)),
+            ...candidates.filter((n) => !/flash/i.test(n)),
+          ];
+          for (const model of ordered) {
+            if (tried.has(model)) continue;
+            tried.add(model);
+            res = await sendGemini(model);
+            if (res.ok || !isRetryable(res.status)) break;
+            if (tried.size >= 5) break;
+            await wait(600);
           }
         }
       }
@@ -141,11 +153,13 @@ async function directBrowserAiFallback(params: {
     }
     if (!res || !res.ok) {
       throw new Error(
-        res?.status === 400 || res?.status === 403
+        res?.status === 400 || res?.status === 401 || res?.status === 403
           ? 'Gemini API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน'
           : res?.status === 429
-            ? 'Gemini API เกินโควตาชั่วคราว กรุณาลองใหม่อีกสักครู่'
-            : `เชื่อมต่อ Gemini API ไม่สำเร็จ (HTTP ${res?.status ?? 'network'})`,
+            ? 'Gemini API เกินโควตาชั่วคราว กรุณารอสักครู่แล้วลองใหม่'
+            : res?.status === 503
+              ? 'เซิร์ฟเวอร์ Google Gemini มีผู้ใช้งานหนาแน่นชั่วคราว (HTTP 503) กรุณารอ 10-20 วินาทีแล้วกดวิเคราะห์อีกครั้ง'
+              : `เชื่อมต่อ Gemini API ไม่สำเร็จ (HTTP ${res?.status ?? 'network'})`,
       );
     }
     const json = (await res.json()) as {
@@ -451,7 +465,11 @@ export const webApi = {
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
-      if (msg.includes('ไม่ถูกต้อง') || msg.includes('เกินโควตา')) {
+      if (
+        msg.includes('ไม่ถูกต้อง') ||
+        msg.includes('เกินโควตา') ||
+        msg.includes('ผู้ใช้งานหนาแน่น')
+      ) {
         throw err;
       }
       // If proxy/server drops or blocks the request (e.g. Failed to fetch / 404 / 413 / 502 / 504),

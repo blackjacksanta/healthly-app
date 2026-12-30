@@ -68,13 +68,19 @@ function stripDataUrl(input: string, fallbackMime = 'image/jpeg'): { data: strin
   return { mime: fallbackMime, data: input };
 }
 
-async function discoverGeminiModel(apiKey: string): Promise<string | null> {
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function isRetryableGeminiStatus(status: number): boolean {
+  return status === 404 || status === 408 || status === 429 || status >= 500;
+}
+
+async function discoverGeminiModels(apiKey: string): Promise<string[]> {
   try {
     const listRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
       { signal: AbortSignal.timeout(10_000) },
     );
-    if (!listRes.ok) return null;
+    if (!listRes.ok) return [];
     const listJson = (await listRes.json()) as {
       models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
     };
@@ -83,17 +89,17 @@ async function discoverGeminiModel(apiKey: string): Promise<string | null> {
         (m) =>
           m.name &&
           m.supportedGenerationMethods?.includes('generateContent') &&
-          !/tts|embedding|aqa|imagen|veo|audio/i.test(m.name),
+          !/tts|embedding|aqa|imagen|veo|audio|robotics|computer-use/i.test(m.name),
       )
       .map((m) => m.name!.replace(/^models\//, ''));
-    return (
-      candidates.find((n) => /flash/i.test(n) && !/lite/i.test(n)) ??
-      candidates.find((n) => /flash/i.test(n)) ??
-      candidates[0] ??
-      null
-    );
+
+    // Prioritize flash-lite & flash models (separate serving pools when flagship model hits 503)
+    const lite = candidates.filter((n) => /flash/i.test(n) && /lite/i.test(n));
+    const flash = candidates.filter((n) => /flash/i.test(n) && !/lite/i.test(n));
+    const others = candidates.filter((n) => !/flash/i.test(n));
+    return [...lite, ...flash, ...others];
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -135,28 +141,44 @@ async function callGemini(params: {
       },
     );
 
-  const modelsToTry = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+  const tried = new Set<string>();
+  const initialModels = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
   let res: Response | null = null;
-  for (const model of modelsToTry) {
+
+  for (const model of initialModels) {
+    tried.add(model);
     res = await sendToModel(model);
-    if (res.status !== 404) break;
+    if (res.ok || !isRetryableGeminiStatus(res.status)) break;
+    if (res.status === 503 || res.status === 429) {
+      await sleep(600);
+    }
   }
 
-  // Future-proof fallback: query ListModels for whatever Flash/generateContent model this key supports
-  if (!res || res.status === 404) {
-    const discovered = await discoverGeminiModel(params.apiKey);
-    if (discovered) {
-      res = await sendToModel(discovered);
+  // If flagship aliases returned 404 / 429 / 503 (overloaded), cascade across discovered models
+  if (!res || (!res.ok && isRetryableGeminiStatus(res.status))) {
+    const discovered = await discoverGeminiModels(params.apiKey);
+    for (const model of discovered) {
+      if (tried.has(model)) continue;
+      tried.add(model);
+      res = await sendToModel(model);
+      if (res.ok || !isRetryableGeminiStatus(res.status)) break;
+      if (tried.size >= 5) break;
+      await sleep(600);
     }
   }
 
   if (!res || !res.ok) {
     const status = res?.status ?? 502;
-    if (status === 400 || status === 403) {
+    if (status === 400 || status === 401 || status === 403) {
       throw new Error('Gemini API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน');
     }
     if (status === 429) {
-      throw new Error('Gemini API เกินโควตาชั่วคราว กรุณาลองใหม่อีกสักครู่');
+      throw new Error('Gemini API เกินโควตาชั่วคราว กรุณารอสักครู่แล้วลองใหม่');
+    }
+    if (status === 503) {
+      throw new Error(
+        'เซิร์ฟเวอร์ Google Gemini มีผู้ใช้งานหนาแน่นชั่วคราว (HTTP 503) กรุณารอ 10-20 วินาทีแล้วกดวิเคราะห์อีกครั้ง',
+      );
     }
     throw new Error(`Gemini API ตอบกลับผิดพลาด (HTTP ${status})`);
   }
