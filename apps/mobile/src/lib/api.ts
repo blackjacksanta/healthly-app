@@ -1,11 +1,14 @@
 import type {
   AuthTokenResponse,
+  ConsentType,
   DailyLog,
   HealthMetrics,
   MealRebalanceResult,
   MealTemplate,
   PlanMode,
+  UpsertBaseProfileRequest,
   UserBaseProfile,
+  UserConsent,
   UserExportPayload,
   UserSummary,
   WeeklyReviewResult,
@@ -14,6 +17,31 @@ import type {
 import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from './tokenStore';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+export interface FoodSearchItem {
+  id: string;
+  name: string;
+  name_en: string | null;
+  category: string;
+  kcal_per_100g: number;
+  protein_per_100g: number;
+  carbs_per_100g: number;
+  fat_per_100g: number;
+  serving_label: string;
+  serving_grams: number;
+  source: 'thai_ref' | 'usda' | 'openfoodfacts' | 'custom';
+  external_id: string | null;
+  image_url?: string | null;
+}
 
 export interface MobileDashboardResponse {
   user: UserSummary;
@@ -32,6 +60,37 @@ export interface MobileDashboardResponse {
   weekly_review: WeeklyReviewResult | null;
 }
 
+// Single-flight refresh mutex prevents parallel 401 calls from revoking rotated refresh tokens.
+let refreshPromise: Promise<boolean> | null = null;
+
+async function silentRefresh(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      const refreshToken = await getRefreshToken();
+      if (!refreshToken) return false;
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        if (!res.ok) {
+          await clearTokens();
+          return false;
+        }
+        const data = (await res.json()) as AuthTokenResponse;
+        await saveTokens(data.access_token, data.refresh_token);
+        return true;
+      } catch {
+        return false;
+      }
+    })().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
 async function mobileFetch<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const token = await getAccessToken();
   const hasBody = init.body !== undefined;
@@ -45,29 +104,15 @@ async function mobileFetch<T>(path: string, init: RequestInit = {}, retry = true
   });
 
   if (res.status === 401 && retry) {
-    const refreshToken = await getRefreshToken();
-    if (refreshToken) {
-      const refreshRes = await fetch(`${API_BASE}/api/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: refreshToken }),
-      });
-      if (refreshRes.ok) {
-        const data = (await refreshRes.json()) as AuthTokenResponse;
-        await saveTokens(data.access_token, data.refresh_token);
-        return mobileFetch<T>(path, init, false);
-      }
-      await clearTokens();
+    const refreshed = await silentRefresh();
+    if (refreshed) {
+      return mobileFetch<T>(path, init, false);
     }
   }
 
   if (!res.ok) {
-    const errBody = await res.json().catch(() => ({ message: res.statusText }));
-    const error = new Error(errBody.message ?? `Request failed (${res.status})`) as Error & {
-      status?: number;
-    };
-    error.status = res.status;
-    throw error;
+    const errBody = (await res.json().catch(() => null)) as { message?: string } | null;
+    throw new ApiError(errBody?.message ?? `Request failed (${res.status})`, res.status);
   }
 
   if (res.status === 204) {
@@ -122,13 +167,54 @@ export const mobileApi = {
     await clearTokens();
   },
 
+  // Profile & Consent
+  getBaseProfile: () => mobileFetch<{ profile: UserBaseProfile }>('/api/profile/base'),
+  updateBaseProfile: (payload: UpsertBaseProfileRequest) =>
+    mobileFetch<{ profile: UserBaseProfile }>('/api/profile/base', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  recordConsent: (payload: {
+    policy_version: string;
+    consent_type: ConsentType;
+    is_accepted: boolean;
+  }) =>
+    mobileFetch<{ consent: UserConsent }>('/api/consent', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   // Dashboard & Modes
   getDashboard: () => mobileFetch<MobileDashboardResponse>('/api/dashboard'),
   listModes: () => mobileFetch<{ modes: PlanMode[] }>('/api/modes'),
   activateMode: (id: string) =>
     mobileFetch<{ active_mode_id: string }>(`/api/modes/${id}/activate`, { method: 'POST' }),
 
-  // Nutrition & Rebalance
+  // Foods & Nutrition
+  searchFoods: (q: string, source: 'all' | 'local' | 'usda' | 'openfoodfacts' = 'all', limit = 20) =>
+    mobileFetch<{
+      query: string;
+      total: number;
+      foods: FoodSearchItem[];
+      warnings: string[];
+    }>(`/api/foods/search?q=${encodeURIComponent(q)}&source=${source}&limit=${limit}`),
+  addMealItem: (
+    modeId: string,
+    payload: {
+      meal_order: number;
+      meal_name: string;
+      target_kcal: number;
+      protein_g: number;
+      carbs_g: number;
+      fat_g: number;
+    },
+  ) =>
+    mobileFetch<{ meal: MealTemplate }>(`/api/modes/${modeId}/meals`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteMealItem: (mealId: string) =>
+    mobileFetch<void>(`/api/meals/${mealId}`, { method: 'DELETE' }),
   swapMeal: (
     mealId: string,
     patch: Partial<Pick<MealTemplate, 'meal_name' | 'target_kcal' | 'protein_g' | 'carbs_g' | 'fat_g'>>,

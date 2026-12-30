@@ -1,27 +1,29 @@
 {
   "expo": {
-    "name": "Healthy APP",
-    "slug": "healthy-app",
-    "version": "0.1.0",
-    "scheme": "healthyapp",
+    "name": "PuenKhumKal",
+    "slug": "puenkhumkal",
+    "version": "1.0.0",
+    "scheme": "puenkhumkal",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.yourdomain.healthyapp",
+      "bundleIdentifier": "com.puenkhumkal.app",
       "buildNumber": "1",
       "usesAppleSignIn": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
-        "NSCameraUsageDescription": "Healthy APP uses the camera to scan food labels and meals for quick nutrition logging.",
-        "NSPhotoLibraryUsageDescription": "Healthy APP accesses your photo library so you can attach meal photos to your food log.",
-        "NSHealthShareUsageDescription": "Healthy APP reads your weight and workout data from Apple Health to keep your progress and TDEE up to date.",
-        "NSHealthUpdateUsageDescription": "Healthy APP saves completed workouts and morning weigh-ins to Apple Health."
+        "NSCameraUsageDescription": "PuenKhumKal ใช้กล้องเพื่อถ่ายรูปอาหารและสแกนฉลากโภชนาการสำหรับคำนวณแคลอรี",
+        "NSPhotoLibraryUsageDescription": "PuenKhumKal เข้าถึงคลังรูปภาพเพื่อให้คุณเลือกรูปอาหารมาวิเคราะห์และบันทึกมื้ออาหารได้"
       }
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true

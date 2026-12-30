@@ -30,7 +30,7 @@ const aiResultSchema = z.object({
   note: z.string().max(300).default('ค่าประมาณการจาก AI ควรตรวจสอบและปรับปริมาณก่อนบันทึก'),
 });
 
-const SYSTEM_PROMPT = `คุณเป็นนักโภชนาการผู้ช่วยวิเคราะห์อาหารสำหรับแอป Healthy APP
+const SYSTEM_PROMPT = `คุณเป็นนักโภชนาการผู้ช่วยวิเคราะห์อาหารสำหรับแอป PuenKhumKal (เพื่อนคุมแคล)
 วิเคราะห์อาหารจากรูปภาพและ/หรือข้อความที่ได้รับ แล้วตอบกลับเป็น JSON เท่านั้น (ห้ามใส่ markdown code fence) ตามโครงสร้างนี้:
 {
   "meal_name": "ชื่อเมนูภาษาไทยสั้นชัดเจน",
@@ -77,8 +77,11 @@ function isRetryableGeminiStatus(status: number): boolean {
 async function discoverGeminiModels(apiKey: string): Promise<string[]> {
   try {
     const listRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
-      { signal: AbortSignal.timeout(10_000) },
+      'https://generativelanguage.googleapis.com/v1beta/models',
+      {
+        headers: { 'x-goog-api-key': apiKey },
+        signal: AbortSignal.timeout(10_000),
+      },
     );
     if (!listRes.ok) return [];
     const listJson = (await listRes.json()) as {
@@ -126,11 +129,14 @@ async function callGemini(params: {
 
   const sendToModel = (model: string) =>
     fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(params.apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: 'POST',
         signal: AbortSignal.timeout(25_000),
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': params.apiKey,
+        },
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: {

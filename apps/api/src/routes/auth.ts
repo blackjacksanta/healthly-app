@@ -15,10 +15,10 @@ import {
   verifyRefreshToken,
 } from '../lib/auth.js';
 import {
+  consumeRefreshToken,
   createAnonymousUser,
   findOrCreateSsoUser,
   findUserById,
-  findValidRefreshToken,
   revokeRefreshToken,
   storeRefreshToken,
 } from '../repositories/userRepository.js';
@@ -128,6 +128,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       provider: parsed.data.provider,
       providerAccountId: identity.providerAccountId,
       email: identity.email,
+      emailVerified: identity.emailVerified,
       name: parsed.data.name ?? identity.name,
       image: identity.image,
       upgradeAnonymousUserId,
@@ -180,6 +181,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       provider: 'google',
       providerAccountId: identity.providerAccountId,
       email: identity.email,
+      emailVerified: identity.emailVerified,
       name: parsed.data.name ?? identity.name,
       image: identity.image,
       upgradeAnonymousUserId,
@@ -232,6 +234,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       provider: 'apple',
       providerAccountId: identity.providerAccountId,
       email: identity.email,
+      emailVerified: identity.emailVerified,
       name: parsed.data.name ?? identity.name,
       image: identity.image,
       upgradeAnonymousUserId,
@@ -284,7 +287,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const tokenHash = hashToken(incomingToken);
-    const stored = await findValidRefreshToken(tokenHash);
+    const stored = await consumeRefreshToken(tokenHash);
     if (!stored) {
       clearAuthCookies(reply);
       return reply.status(401).send({
@@ -304,7 +307,6 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       });
     }
 
-    await revokeRefreshToken(tokenHash);
     const deviceInfo = request.headers['user-agent'] ?? null;
     const { accessToken, refreshToken } = await issueSession({ user, deviceInfo });
     setAuthCookies(reply, accessToken, refreshToken);

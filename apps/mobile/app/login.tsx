@@ -8,15 +8,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
+import { colors, radius } from '@/theme';
 
 export default function LoginScreen() {
-  const { signInGuest, signInSso, user } = useAuth();
-  const [provider, setProvider] = useState<'google' | 'apple' | null>(null);
-  const [idToken, setIdToken] = useState('');
+  const { signInGuest, user } = useAuth();
   const [submitting, setSubmitting] = useState(false);
 
   async function handleGuest() {
@@ -31,24 +29,16 @@ export default function LoginScreen() {
     }
   }
 
-  async function handleSsoSubmit(selectedProvider: 'google' | 'apple') {
-    if (!idToken.trim()) {
-      setProvider(selectedProvider);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      await signInSso(selectedProvider, idToken.trim());
-      router.replace('/(tabs)');
-    } catch (err) {
-      Alert.alert(
-        'เข้าสู่ระบบไม่สำเร็จ',
-        err instanceof Error ? err.message : 'Token ไม่ถูกต้องหรือหมดอายุ',
-      );
-    } finally {
-      setSubmitting(false);
-    }
+  function handleSsoInfo(provider: 'apple' | 'google') {
+    const label = provider === 'apple' ? 'Sign in with Apple' : 'Google Sign-In';
+    const pkg =
+      provider === 'apple'
+        ? 'expo-apple-authentication'
+        : '@react-native-google-signin/google-signin';
+    Alert.alert(
+      label,
+      `ต้องสร้าง Development Build (EAS Build) และติดตั้ง ${pkg} พร้อมตั้งค่า Apple Developer / Google Cloud Client ID ก่อนเปิดใช้งานจริงบนเครื่อง iOS`,
+    );
   }
 
   return (
@@ -56,11 +46,13 @@ export default function LoginScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.brand}>
           <View style={styles.logo}>
-            <Text style={styles.logoText}>H</Text>
+            <View style={styles.logoDot} />
+            <View style={styles.logoBowl} />
           </View>
-          <Text style={styles.title}>Healthy APP</Text>
+          <Text style={styles.title}>PuenKhumKal</Text>
           <Text style={styles.subtitle}>
-            วางแผนตารางซ้อมและอาหารแบบยืดหยุ่น · Token เก็บปลอดภัยใน iOS Keychain
+            เพื่อนคุมแคลและวางแผนการกินกับการออกกำลังกายของคุณ{'\n'}
+            ข้อมูลเข้าสู่ระบบเก็บปลอดภัยใน iOS Keychain
           </Text>
         </View>
 
@@ -77,48 +69,19 @@ export default function LoginScreen() {
           <Pressable
             style={styles.appleButton}
             disabled={submitting}
-            onPress={() => handleSsoSubmit('apple')}
+            onPress={() => handleSsoInfo('apple')}
           >
-            <Text style={styles.appleButtonText}>  Sign in with Apple</Text>
+            <Text style={styles.appleButtonText}>Sign in with Apple</Text>
           </Pressable>
 
           {/* Google Sign-In */}
           <Pressable
             style={styles.googleButton}
             disabled={submitting}
-            onPress={() => handleSsoSubmit('google')}
+            onPress={() => handleSsoInfo('google')}
           >
-            <Text style={styles.googleButtonText}>G  Continue with Google</Text>
+            <Text style={styles.googleButtonText}>เข้าสู่ระบบด้วย Google</Text>
           </Pressable>
-
-          {provider ? (
-            <View style={styles.tokenBox}>
-              <Text style={styles.tokenLabel}>
-                กรอก {provider === 'apple' ? 'Apple Identity Token' : 'Google ID Token'} (สำหรับทดสอบ / dev):
-              </Text>
-              <TextInput
-                value={idToken}
-                onChangeText={setIdToken}
-                placeholder="eyJhbGciOi..."
-                autoCapitalize="none"
-                multiline
-                style={styles.tokenInput}
-              />
-              <Pressable
-                style={styles.submitTokenButton}
-                disabled={submitting}
-                onPress={() => handleSsoSubmit(provider)}
-              >
-                {submitting ? (
-                  <ActivityIndicator color="#ffffff" />
-                ) : (
-                  <Text style={styles.submitTokenText}>
-                    ยืนยันเข้าสู่ระบบด้วย {provider === 'apple' ? 'Apple' : 'Google'}
-                  </Text>
-                )}
-              </Pressable>
-            </View>
-          ) : null}
 
           <View style={styles.divider}>
             <View style={styles.dividerLine} />
@@ -131,8 +94,15 @@ export default function LoginScreen() {
             disabled={submitting}
             onPress={handleGuest}
           >
-            <Text style={styles.guestButtonText}>ทดลองใช้แบบ Guest ก่อน (Lazy Login)</Text>
+            {submitting ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : (
+              <Text style={styles.guestButtonText}>ทดลองใช้แบบ Guest (ไม่ต้องสมัครสมาชิก)</Text>
+            )}
           </Pressable>
+          <Text style={styles.hint}>
+            แผนและประวัติที่บันทึกในโหมด Guest สามารถผูกเข้าบัญชีถาวรภายหลังได้
+          </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -140,80 +110,82 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f8fafc' },
+  safe: { flex: 1, backgroundColor: colors.bg },
   container: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 24 },
-  brand: { alignItems: 'center', gap: 8 },
+  brand: { alignItems: 'center', gap: 10 },
   logo: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: '#059669',
+    width: 64,
+    height: 64,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
-  logoText: { color: '#ffffff', fontSize: 28, fontWeight: '800' },
-  title: { fontSize: 28, fontWeight: '700', color: '#0f172a' },
-  subtitle: { fontSize: 13, color: '#475569', textAlign: 'center', lineHeight: 20 },
+  logoDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.warm,
+    position: 'absolute',
+    top: 15,
+    right: 17,
+  },
+  logoBowl: {
+    width: 34,
+    height: 16,
+    borderBottomLeftRadius: 17,
+    borderBottomRightRadius: 17,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+    backgroundColor: colors.bg,
+    marginTop: 10,
+  },
+  title: { fontSize: 26, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
+  subtitle: { fontSize: 13, color: colors.muted, textAlign: 'center', lineHeight: 20 },
   card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.border,
     gap: 12,
   },
   guestNotice: {
-    backgroundColor: '#fffbeb',
-    borderRadius: 12,
+    backgroundColor: colors.warningBg,
+    borderRadius: radius.sm,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#fde68a',
+    borderColor: colors.warningBorder,
   },
-  guestNoticeText: { fontSize: 12, color: '#92400e', textAlign: 'center' },
+  guestNoticeText: { fontSize: 12, color: colors.warningText, textAlign: 'center' },
   appleButton: {
-    backgroundColor: '#000000',
-    borderRadius: 12,
+    backgroundColor: colors.text,
+    borderRadius: radius.pill,
     paddingVertical: 14,
     alignItems: 'center',
   },
-  appleButtonText: { color: '#ffffff', fontSize: 15, fontWeight: '600' },
+  appleButtonText: { color: colors.card, fontSize: 15, fontWeight: '600' },
   googleButton: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
     paddingVertical: 14,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: colors.border,
   },
-  googleButtonText: { color: '#0f172a', fontSize: 15, fontWeight: '600' },
-  tokenBox: { gap: 8, backgroundColor: '#f1f5f9', borderRadius: 12, padding: 12 },
-  tokenLabel: { fontSize: 12, color: '#334155', fontWeight: '500' },
-  tokenInput: {
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    padding: 10,
-    minHeight: 64,
-    fontSize: 12,
-  },
-  submitTokenButton: {
-    backgroundColor: '#059669',
-    borderRadius: 10,
-    paddingVertical: 11,
-    alignItems: 'center',
-  },
-  submitTokenText: { color: '#ffffff', fontWeight: '600', fontSize: 13 },
+  googleButtonText: { color: colors.text, fontSize: 15, fontWeight: '600' },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 4 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: '#e2e8f0' },
-  dividerText: { fontSize: 12, color: '#94a3b8' },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  dividerText: { fontSize: 12, color: colors.subtle },
   guestButton: {
-    backgroundColor: '#ecfdf5',
-    borderRadius: 12,
+    backgroundColor: colors.soft,
+    borderRadius: radius.pill,
     paddingVertical: 13,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#a7f3d0',
+    borderColor: colors.border,
   },
-  guestButtonText: { color: '#047857', fontSize: 14, fontWeight: '600' },
+  guestButtonText: { color: colors.primary, fontSize: 14, fontWeight: '700' },
+  hint: { fontSize: 11, color: colors.subtle, textAlign: 'center', marginTop: 2 },
 });

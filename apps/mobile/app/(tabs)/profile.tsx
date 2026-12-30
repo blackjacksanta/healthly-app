@@ -1,10 +1,21 @@
 import { Link, router } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { mobileApi } from '@/lib/api';
+import { colors, radius } from '@/theme';
 
 export default function ProfileTab() {
   const { user, signOut, deleteAccount } = useAuth();
+  const [deleting, setDeleting] = useState(false);
 
   async function handleExport() {
     try {
@@ -21,15 +32,22 @@ export default function ProfileTab() {
   function confirmDelete() {
     Alert.alert(
       'ยืนยันการลบบัญชีถาวร',
-      'ข้อมูลทั้งหมดจะถูกลบออกจากระบบทันที (Cascade) และไม่สามารถกู้คืนได้',
+      'ข้อมูลทั้งหมดจะถูกลบออกจากระบบทันที และไม่สามารถกู้คืนได้',
       [
         { text: 'ยกเลิก', style: 'cancel' },
         {
           text: 'ลบบัญชีถาวร',
           style: 'destructive',
           onPress: async () => {
-            await deleteAccount();
-            router.replace('/login');
+            setDeleting(true);
+            try {
+              await deleteAccount();
+              router.replace('/login');
+            } catch (err) {
+              Alert.alert('ผิดพลาด', err instanceof Error ? err.message : 'ลบบัญชีไม่สำเร็จ');
+            } finally {
+              setDeleting(false);
+            }
           },
         },
       ],
@@ -39,7 +57,7 @@ export default function ProfileTab() {
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
       <View style={styles.card}>
-        <Text style={styles.sectionLabel}>บัญชีผู้ใช้</Text>
+        <Text style={styles.sectionLabel}>บัญชีผู้ใช้ PuenKhumKal</Text>
         <Text style={styles.name}>
           {user
             ? user.is_anonymous
@@ -47,6 +65,7 @@ export default function ProfileTab() {
               : (user.name ?? user.email ?? user.id)
             : 'ยังไม่ได้เข้าสู่ระบบ'}
         </Text>
+        {user?.email ? <Text style={styles.muted}>{user.email}</Text> : null}
         {user?.is_anonymous ? (
           <Link href="/login" asChild>
             <Pressable style={styles.linkBtn}>
@@ -63,7 +82,10 @@ export default function ProfileTab() {
             <Pressable style={styles.rowBtn} onPress={handleExport}>
               <Text style={styles.rowBtnText}>ส่งออกข้อมูลส่วนตัว (JSON Export)</Text>
             </Pressable>
-            <Pressable style={styles.rowBtn} onPress={() => signOut().then(() => router.replace('/login'))}>
+            <Pressable
+              style={styles.rowBtn}
+              onPress={() => signOut().then(() => router.replace('/login'))}
+            >
               <Text style={styles.rowBtnText}>ออกจากระบบ</Text>
             </Pressable>
           </View>
@@ -73,8 +95,12 @@ export default function ProfileTab() {
             <Text style={styles.dangerSub}>
               ลบข้อมูลโปรไฟล์ โหมดแผนการ และประวัติการฝึกทั้งหมดทันที
             </Text>
-            <Pressable style={styles.deleteBtn} onPress={confirmDelete}>
-              <Text style={styles.deleteBtnText}>ลบบัญชีและข้อมูลทั้งหมด</Text>
+            <Pressable style={styles.deleteBtn} onPress={confirmDelete} disabled={deleting}>
+              {deleting ? (
+                <ActivityIndicator color={colors.card} size="small" />
+              ) : (
+                <Text style={styles.deleteBtnText}>ลบบัญชีและข้อมูลทั้งหมด</Text>
+              )}
             </Pressable>
           </View>
         </>
@@ -90,56 +116,58 @@ export default function ProfileTab() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: '#f8fafc' },
+  scroll: { flex: 1, backgroundColor: colors.bg },
   container: { padding: 16, gap: 14 },
   card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.border,
     gap: 10,
   },
-  sectionLabel: { fontSize: 11, fontWeight: '700', color: '#64748b' },
-  name: { fontSize: 18, fontWeight: '700', color: '#0f172a' },
+  sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.muted },
+  name: { fontSize: 18, fontWeight: '700', color: colors.text },
+  muted: { fontSize: 13, color: colors.muted },
   linkBtn: {
-    backgroundColor: '#059669',
-    borderRadius: 10,
+    backgroundColor: colors.primary,
+    borderRadius: radius.pill,
     paddingVertical: 11,
     alignItems: 'center',
   },
-  linkBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 14 },
+  linkBtnText: { color: colors.primaryFg, fontWeight: '600', fontSize: 14 },
   rowBtn: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 10,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+    borderRadius: radius.pill,
     paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
   },
-  rowBtnText: { color: '#0f172a', fontWeight: '600', fontSize: 14 },
+  rowBtnText: { color: colors.text, fontWeight: '600', fontSize: 14 },
   dangerCard: {
-    backgroundColor: '#fff1f2',
-    borderRadius: 16,
+    backgroundColor: colors.dangerBg,
+    borderRadius: radius.lg,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#fecdd3',
+    borderColor: colors.dangerBorder,
     gap: 8,
   },
-  dangerTitle: { fontSize: 15, fontWeight: '700', color: '#9f1239' },
-  dangerSub: { fontSize: 12, color: '#be123c' },
+  dangerTitle: { fontSize: 15, fontWeight: '700', color: colors.dangerText },
+  dangerSub: { fontSize: 12, color: colors.dangerText },
   deleteBtn: {
-    backgroundColor: '#e11d48',
-    borderRadius: 10,
+    backgroundColor: colors.dangerSolid,
+    borderRadius: radius.pill,
     paddingVertical: 12,
     alignItems: 'center',
     marginTop: 4,
   },
-  deleteBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
+  deleteBtnText: { color: colors.card, fontWeight: '700', fontSize: 14 },
   primaryBtn: {
-    backgroundColor: '#059669',
-    borderRadius: 12,
+    backgroundColor: colors.primary,
+    borderRadius: radius.pill,
     paddingVertical: 13,
     alignItems: 'center',
   },
-  primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 15 },
+  primaryBtnText: { color: colors.primaryFg, fontWeight: '700', fontSize: 15 },
 });

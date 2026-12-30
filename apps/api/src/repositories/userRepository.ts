@@ -52,6 +52,7 @@ export async function findOrCreateSsoUser(params: {
   provider: AuthProvider;
   providerAccountId: string;
   email: string | null;
+  emailVerified?: boolean;
   name: string | null;
   image: string | null;
   upgradeAnonymousUserId?: string;
@@ -68,8 +69,8 @@ export async function findOrCreateSsoUser(params: {
       return mapUser(existingAccount.rows[0]);
     }
 
-    // Check if an existing user with the same email already exists
-    if (params.email) {
+    // Check if an existing user with the same verified email already exists
+    if (params.email && params.emailVerified) {
       const existingByEmail = await client.query<UserRow>(
         `SELECT id, email, name, image, is_anonymous, active_mode_id, created_at
          FROM users
@@ -153,6 +154,22 @@ export async function findValidRefreshToken(tokenHash: string): Promise<{
      WHERE token_hash = $1
        AND revoked_at IS NULL
        AND expires_at > now()`,
+    [tokenHash],
+  );
+  return res.rows[0] ?? null;
+}
+
+export async function consumeRefreshToken(tokenHash: string): Promise<{
+  id: string;
+  user_id: string;
+} | null> {
+  const res = await query<{ id: string; user_id: string }>(
+    `UPDATE refresh_tokens
+     SET revoked_at = now()
+     WHERE token_hash = $1
+       AND revoked_at IS NULL
+       AND expires_at > now()
+     RETURNING id, user_id`,
     [tokenHash],
   );
   return res.rows[0] ?? null;

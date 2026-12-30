@@ -1,26 +1,44 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { type MobileDashboardResponse, mobileApi } from '@/lib/api';
+import { colors, radius } from '@/theme';
 
 const PRESETS = [30, 60, 90, 120];
 
 export default function WorkoutTab() {
   const { user } = useAuth();
   const [dashboard, setDashboard] = useState<MobileDashboardResponse | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   // Built-in rest timer state
   const [selectedSeconds, setSelectedSeconds] = useState(60);
   const [remaining, setRemaining] = useState(60);
   const [running, setRunning] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!user) return;
-    mobileApi
-      .getDashboard()
-      .then(setDashboard)
-      .catch(() => undefined);
+    try {
+      const res = await mobileApi.getDashboard();
+      setDashboard(res);
+    } catch {
+      // ignore initial error
+    }
   }, [user]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   useEffect(() => {
     if (!running) return;
@@ -36,6 +54,12 @@ export default function WorkoutTab() {
     return () => clearInterval(id);
   }, [running]);
 
+  async function onRefresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
   function startPreset(sec: number) {
     setSelectedSeconds(sec);
     setRemaining(sec);
@@ -43,25 +67,38 @@ export default function WorkoutTab() {
   }
 
   async function toggleCompleted() {
-    if (!dashboard) return;
-    const next = !(dashboard.today.log?.workout_completed ?? false);
-    await mobileApi.upsertDailyLog(dashboard.today.date, {
-      mode_id: dashboard.active_mode?.id ?? null,
-      workout_completed: next,
-    });
-    const refreshed = await mobileApi.getDashboard();
-    setDashboard(refreshed);
+    if (!dashboard || saving) return;
+    setSaving(true);
+    try {
+      const next = !(dashboard.today.log?.workout_completed ?? false);
+      await mobileApi.upsertDailyLog(dashboard.today.date, {
+        mode_id: dashboard.active_mode?.id ?? null,
+        workout_completed: next,
+      });
+      await load();
+    } catch (err) {
+      Alert.alert('ผิดพลาด', err instanceof Error ? err.message : 'อัปเดตสถานะการฝึกไม่สำเร็จ');
+    } finally {
+      setSaving(false);
+    }
   }
 
   const mm = String(Math.floor(remaining / 60)).padStart(2, '0');
   const ss = String(remaining % 60).padStart(2, '0');
   const workout = dashboard?.today.workout;
+  const done = dashboard?.today.log?.workout_completed ?? false;
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.container}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+      }
+    >
       {/* Rest Timer */}
       <View style={styles.timerCard}>
-        <Text style={styles.timerLabel}>WORKOUT REST TIMER</Text>
+        <Text style={styles.timerLabel}>ตัวจับเวลาพักระหว่างเซต</Text>
         <Text style={styles.timerText}>
           {mm}:{ss}
         </Text>
@@ -82,22 +119,22 @@ export default function WorkoutTab() {
         </View>
         <View style={styles.timerActions}>
           <Pressable
-            style={styles.primaryBtn}
+            style={styles.timerPrimaryBtn}
             onPress={() => {
               if (remaining === 0) setRemaining(selectedSeconds);
               setRunning((r) => !r);
             }}
           >
-            <Text style={styles.primaryBtnText}>{running ? 'พักชั่วคราว' : 'เริ่มจับเวลา'}</Text>
+            <Text style={styles.timerPrimaryText}>{running ? 'พักชั่วคราว' : 'เริ่มจับเวลา'}</Text>
           </Pressable>
           <Pressable
-            style={styles.secondaryBtn}
+            style={styles.timerSecondaryBtn}
             onPress={() => {
               setRunning(false);
               setRemaining(selectedSeconds);
             }}
           >
-            <Text style={styles.secondaryBtnText}>รีเซ็ต</Text>
+            <Text style={styles.timerSecondaryText}>รีเซ็ต</Text>
           </Pressable>
         </View>
       </View>
@@ -105,37 +142,34 @@ export default function WorkoutTab() {
       {/* Today's Workout */}
       <View style={styles.card}>
         <View style={styles.headerRow}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.sectionLabel}>ตารางฝึกวันนี้</Text>
             <Text style={styles.cardTitle}>
               {workout ? workout.split_name : 'วันพัก / Recovery'}
             </Text>
           </View>
           <Pressable
-            style={[
-              styles.doneBtn,
-              dashboard?.today.log?.workout_completed && styles.doneBtnActive,
-            ]}
+            disabled={saving}
+            style={[styles.doneBtn, done && styles.doneBtnActive]}
             onPress={toggleCompleted}
           >
-            <Text
-              style={[
-                styles.doneBtnText,
-                dashboard?.today.log?.workout_completed && styles.doneBtnTextActive,
-              ]}
-            >
-              {dashboard?.today.log?.workout_completed ? '✓ เสร็จแล้ว' : 'เช็คอิน'}
-            </Text>
+            {saving ? (
+              <ActivityIndicator size="small" color={done ? colors.primaryFg : colors.primary} />
+            ) : (
+              <Text style={[styles.doneBtnText, done && styles.doneBtnTextActive]}>
+                {done ? 'เสร็จแล้ว' : 'เช็กอิน'}
+              </Text>
+            )}
           </Pressable>
         </View>
 
         {workout?.exercises && workout.exercises.length > 0 ? (
           workout.exercises.map((ex) => (
             <View key={ex.id} style={styles.exerciseRow}>
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.exerciseName}>{ex.exercise_name}</Text>
                 <Text style={styles.exerciseMeta}>
-                  {ex.sets} เซต × {ex.reps} · พัก {ex.rest_sec} วิ
+                  {ex.sets} เซต x {ex.reps} · พัก {ex.rest_sec} วิ
                 </Text>
               </View>
               <Pressable style={styles.quickRest} onPress={() => startPreset(ex.rest_sec)}>
@@ -152,81 +186,89 @@ export default function WorkoutTab() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: '#f8fafc' },
+  scroll: { flex: 1, backgroundColor: colors.bg },
   container: { padding: 16, gap: 14 },
   timerCard: {
-    backgroundColor: '#0f172a',
-    borderRadius: 20,
+    backgroundColor: colors.primary,
+    borderRadius: radius.lg,
     padding: 20,
     alignItems: 'center',
     gap: 12,
   },
-  timerLabel: { fontSize: 11, fontWeight: '700', color: '#94a3b8', letterSpacing: 1 },
-  timerText: { fontSize: 52, fontWeight: '800', color: '#ffffff', fontVariant: ['tabular-nums'] },
+  timerLabel: { fontSize: 12, fontWeight: '600', color: colors.soft, letterSpacing: 0.4 },
+  timerText: {
+    fontSize: 52,
+    fontWeight: '800',
+    color: colors.primaryFg,
+    fontVariant: ['tabular-nums'],
+  },
   presetRow: { flexDirection: 'row', gap: 8 },
   presetBtn: {
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: '#1e293b',
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryDark,
   },
-  presetBtnActive: { backgroundColor: '#059669' },
-  presetText: { color: '#cbd5e1', fontWeight: '600', fontSize: 13 },
-  presetTextActive: { color: '#ffffff' },
+  presetBtnActive: { backgroundColor: colors.warm },
+  presetText: { color: colors.soft, fontWeight: '600', fontSize: 13 },
+  presetTextActive: { color: colors.primaryFg },
   timerActions: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 4 },
-  primaryBtn: {
+  timerPrimaryBtn: {
     flex: 1,
-    backgroundColor: '#059669',
-    borderRadius: 12,
+    backgroundColor: colors.bg,
+    borderRadius: radius.pill,
     paddingVertical: 12,
     alignItems: 'center',
   },
-  primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
-  secondaryBtn: {
-    paddingHorizontal: 18,
-    borderRadius: 12,
+  timerPrimaryText: { color: colors.primary, fontWeight: '700', fontSize: 14 },
+  timerSecondaryBtn: {
+    paddingHorizontal: 20,
+    borderRadius: radius.pill,
     paddingVertical: 12,
-    backgroundColor: '#334155',
+    backgroundColor: colors.primaryDark,
     alignItems: 'center',
   },
-  secondaryBtnText: { color: '#f1f5f9', fontWeight: '600', fontSize: 14 },
+  timerSecondaryText: { color: colors.soft, fontWeight: '600', fontSize: 14 },
   card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.border,
     gap: 10,
   },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionLabel: { fontSize: 11, fontWeight: '700', color: '#64748b' },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: '#0f172a' },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.muted },
+  cardTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
   doneBtn: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    minWidth: 78,
+    alignItems: 'center',
   },
-  doneBtnActive: { backgroundColor: '#059669', borderColor: '#059669' },
-  doneBtnText: { fontSize: 12, fontWeight: '600', color: '#334155' },
-  doneBtnTextActive: { color: '#ffffff' },
+  doneBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  doneBtnText: { fontSize: 12, fontWeight: '600', color: colors.text },
+  doneBtnTextActive: { color: colors.primaryFg },
   exerciseRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+    borderTopColor: colors.soft,
     paddingTop: 10,
   },
-  exerciseName: { fontSize: 15, fontWeight: '600', color: '#0f172a' },
-  exerciseMeta: { fontSize: 12, color: '#64748b', marginTop: 2 },
+  exerciseName: { fontSize: 15, fontWeight: '600', color: colors.text },
+  exerciseMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
   quickRest: {
-    backgroundColor: '#ecfdf5',
-    paddingHorizontal: 10,
+    backgroundColor: colors.soft,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: radius.pill,
   },
-  quickRestText: { color: '#047857', fontSize: 12, fontWeight: '600' },
-  muted: { fontSize: 13, color: '#64748b' },
+  quickRestText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  muted: { fontSize: 13, color: colors.muted },
 });

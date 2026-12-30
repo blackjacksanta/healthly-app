@@ -55,6 +55,18 @@ const pinSchema = z.object({
 export async function modeRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireAuth);
 
+  // Reject malformed UUID path params with 400 instead of PG 22P02 -> 500
+  app.addHook('preHandler', async (request, reply) => {
+    const params = request.params as { id?: string } | undefined;
+    if (params?.id && !z.string().uuid().safeParse(params.id).success) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'Invalid mode ID format.',
+        statusCode: 400,
+      });
+    }
+  });
+
   app.get('/api/modes', async (request, reply) => {
     const modes = await listPlanModesByUser(request.authUser!.id);
     return reply.send({ modes });
@@ -178,7 +190,14 @@ export async function modeRoutes(app: FastifyInstance): Promise<void> {
       })
       .optional();
     const bodyParsed = bodySchema.safeParse(request.body);
-    const equipmentLevels = bodyParsed.success ? bodyParsed.data?.equipment_levels : undefined;
+    if (!bodyParsed.success) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'Invalid equipment_levels payload.',
+        statusCode: 400,
+      });
+    }
+    const equipmentLevels = bodyParsed.data?.equipment_levels;
 
     const profile = await getBaseProfile(userId);
     const workouts = generateWorkoutPlan({

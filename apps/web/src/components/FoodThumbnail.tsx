@@ -68,8 +68,6 @@ function detectFoodVisual(name: string, category?: string): VisualSpec {
 }
 
 function FoodVector({ type }: { type: FoodVisualKey }) {
-  const s = 'stroke="#3F3F46" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"';
-  void s;
   switch (type) {
     case 'rice':
       return (

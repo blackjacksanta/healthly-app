@@ -92,8 +92,18 @@ export function setAuthCookies(reply: FastifyReply, accessToken: string, refresh
 }
 
 export function clearAuthCookies(reply: FastifyReply): void {
-  reply.clearCookie(ACCESS_COOKIE_NAME, { path: '/' });
-  reply.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
+  reply.clearCookie(ACCESS_COOKIE_NAME, {
+    httpOnly: true,
+    secure: config.secureCookies,
+    sameSite: 'lax',
+    path: '/',
+  });
+  reply.clearCookie(REFRESH_COOKIE_NAME, {
+    httpOnly: true,
+    secure: config.secureCookies,
+    sameSite: 'lax',
+    path: '/api/auth',
+  });
 }
 
 export function extractBearerToken(request: FastifyRequest): string | null {
@@ -134,11 +144,15 @@ export async function requireAuth(request: FastifyRequest, reply: FastifyReply):
 export interface VerifiedSsoIdentity {
   providerAccountId: string;
   email: string | null;
+  emailVerified: boolean;
   name: string | null;
   image: string | null;
 }
 
 export async function verifyGoogleIdToken(idToken: string): Promise<VerifiedSsoIdentity> {
+  if (config.isProduction && config.googleClientIds.length === 0) {
+    throw new Error('Google OAuth audience is not configured on the server.');
+  }
   const { payload } = await jwtVerify(idToken, googleJwks, {
     issuer: ['https://accounts.google.com', 'accounts.google.com'],
     audience: config.googleClientIds.length > 0 ? config.googleClientIds : undefined,
@@ -149,12 +163,16 @@ export async function verifyGoogleIdToken(idToken: string): Promise<VerifiedSsoI
   return {
     providerAccountId: payload.sub,
     email: typeof payload.email === 'string' ? payload.email : null,
+    emailVerified: payload.email_verified === true || payload.email_verified === 'true',
     name: typeof payload.name === 'string' ? payload.name : null,
     image: typeof payload.picture === 'string' ? payload.picture : null,
   };
 }
 
 export async function verifyAppleIdentityToken(identityToken: string): Promise<VerifiedSsoIdentity> {
+  if (config.isProduction && !config.appleBundleId) {
+    throw new Error('Apple Bundle ID audience is not configured on the server.');
+  }
   const { payload } = await jwtVerify(identityToken, appleJwks, {
     issuer: 'https://appleid.apple.com',
     audience: config.appleBundleId || undefined,
@@ -165,6 +183,7 @@ export async function verifyAppleIdentityToken(identityToken: string): Promise<V
   return {
     providerAccountId: payload.sub,
     email: typeof payload.email === 'string' ? payload.email : null,
+    emailVerified: payload.email_verified === true || payload.email_verified === 'true',
     name: null,
     image: null,
   };

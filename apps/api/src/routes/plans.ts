@@ -72,6 +72,22 @@ const patchExerciseSchema = z.object({
 export async function planRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireAuth);
 
+  // Reject malformed UUID path params with 400 instead of PG 22P02 -> 500
+  app.addHook('preHandler', async (request, reply) => {
+    const params = request.params as Record<string, string | undefined> | undefined;
+    if (!params) return;
+    for (const key of ['id', 'mealId', 'templateId', 'exerciseId']) {
+      const value = params[key];
+      if (value && !z.string().uuid().safeParse(value).success) {
+        return reply.status(400).send({
+          error: 'Bad Request',
+          message: `Invalid ${key} format.`,
+          statusCode: 400,
+        });
+      }
+    }
+  });
+
   // --- Meals ---
   app.get<{ Params: { id: string } }>('/api/modes/:id/meals', async (request, reply) => {
     const meals = await listMealTemplates(request.authUser!.id, request.params.id);

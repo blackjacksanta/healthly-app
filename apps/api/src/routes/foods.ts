@@ -207,7 +207,7 @@ async function searchOpenFoodFacts(rawQuery: string, limit: number): Promise<Foo
     signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
     headers: {
       Accept: 'application/json',
-      'User-Agent': 'HealthyAPP/1.0 (https://github.com/blackjacksanta/healthly-app)',
+      'User-Agent': 'PuenKhumKal/1.0 (https://github.com/blackjacksanta/healthly-app)',
     },
   });
   if (!res.ok) throw new Error(`Open Food Facts HTTP ${res.status}`);

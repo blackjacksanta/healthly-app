@@ -117,7 +117,7 @@ export default function SettingsPage() {
     try {
       await webApi.deleteAccount();
       setConfirmDeleteOpen(false);
-      router.push('/onboarding');
+      router.replace('/login');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ลบบัญชีไม่สำเร็จ');
       setDeleting(false);
