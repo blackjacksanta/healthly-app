@@ -1,10 +1,16 @@
 'use client';
 
-import type { DailyLog } from '@healthy/shared-types';
+import type { DailyLog, WorkoutTemplate } from '@healthy/shared-types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { type DashboardResponse, webApi } from '@/lib/api';
+import { estimateWorkoutCalories } from '@/lib/exerciseMeta';
+
+function getIsoDayOfWeekUtc(iso: string): number {
+  const day = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return day === 0 ? 7 : day;
+}
 
 type RangeDays = 7 | 14 | 30;
 
@@ -118,13 +124,27 @@ function WeightTrendChart({ logs }: { logs: DailyLog[] }) {
   );
 }
 
-function CalorieBarChart({ logs, targetKcal }: { logs: DailyLog[]; targetKcal: number }) {
+function CalorieBarChart({
+  logs,
+  targetKcal,
+  getBurnForLog,
+}: {
+  logs: DailyLog[];
+  targetKcal: number;
+  getBurnForLog: (log: DailyLog) => number;
+}) {
   const items = useMemo(
     () =>
       logs
         .filter((l) => l.actual_calories !== null && l.actual_calories > 0)
-        .sort((a, b) => a.log_date.localeCompare(b.log_date)),
-    [logs],
+        .sort((a, b) => a.log_date.localeCompare(b.log_date))
+        .map((l) => {
+          const intake = l.actual_calories ?? 0;
+          const burn = getBurnForLog(l);
+          const net = Math.max(0, intake - burn);
+          return { log: l, intake, burn, net };
+        }),
+    [logs, getBurnForLog],
   );
 
   if (items.length === 0) {
@@ -142,7 +162,7 @@ function CalorieBarChart({ logs, targetKcal }: { logs: DailyLog[]; targetKcal: n
   const plotW = width - padX * 2;
   const plotH = height - padY * 2;
 
-  const maxCal = Math.max(targetKcal * 1.15, ...items.map((i) => i.actual_calories ?? 0), 500);
+  const maxCal = Math.max(targetKcal * 1.15, ...items.map((i) => i.net), 500);
   const step = plotW / items.length;
   const barW = Math.max(10, Math.min(34, step * 0.6));
   const targetY = targetKcal > 0 ? padY + plotH - (targetKcal / maxCal) * plotH : null;
@@ -163,14 +183,17 @@ function CalorieBarChart({ logs, targetKcal }: { logs: DailyLog[]; targetKcal: n
           );
         })}
 
-        {items.map((item, i) => {
-          const cal = item.actual_calories ?? 0;
-          const h = Math.max(3, (cal / maxCal) * plotH);
+        {items.map(({ log: item, intake, burn, net }, i) => {
+          const h = Math.max(3, (net / maxCal) * plotH);
           const x = padX + i * step + (step - barW) / 2;
           const y = padY + plotH - h;
-          const isOver = targetKcal > 0 && cal > targetKcal;
+          const isOver = targetKcal > 0 && net > targetKcal;
           const showLabel =
             items.length <= 10 || i === 0 || i === items.length - 1 || i % Math.ceil(items.length / 6) === 0;
+          const tooltipText =
+            burn > 0
+              ? `${formatThaiShortDate(item.log_date)}: กิน ${intake.toLocaleString()} - ซ้อม ${burn.toLocaleString()} = สุทธิ ${net.toLocaleString()} kcal`
+              : `${formatThaiShortDate(item.log_date)}: สุทธิ ${net.toLocaleString()} kcal`;
           return (
             <g key={item.log_date}>
               <rect
@@ -182,7 +205,7 @@ function CalorieBarChart({ logs, targetKcal }: { logs: DailyLog[]; targetKcal: n
                 fill={isOver ? '#D9825B' : '#2D5A47'}
                 opacity="0.92"
               >
-                <title>{`${formatThaiShortDate(item.log_date)}: ${cal.toLocaleString()} kcal`}</title>
+                <title>{tooltipText}</title>
               </rect>
               {showLabel && (
                 <text x={x + barW / 2} y={height - 6} textAnchor="middle" fontSize="10" fill="#5C6B64">
@@ -218,6 +241,7 @@ export default function ProgressPage() {
   const router = useRouter();
   const [range, setRange] = useState<RangeDays>(14);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [workouts, setWorkouts] = useState<WorkoutTemplate[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
@@ -229,8 +253,8 @@ export default function ProgressPage() {
   const [energyInput, setEnergyInput] = useState('4');
   const [saving, setSaving] = useState(false);
 
-  async function loadData(days: RangeDays) {
-    setLoading(true);
+  async function loadData(days: RangeDays, showSkeleton = true) {
+    if (showSkeleton) setLoading(true);
     setError(null);
     try {
       const from = getDateDaysAgo(days - 1);
@@ -241,6 +265,12 @@ export default function ProgressPage() {
       ]);
       setDashboard(dash);
       setLogs(logsRes.logs);
+      if (dash.active_mode) {
+        const wtRes = await webApi.listWorkouts(dash.active_mode.id).catch(() => ({ workouts: [] }));
+        setWorkouts(wtRes.workouts);
+      } else {
+        setWorkouts([]);
+      }
 
       const todayLog = dash.today.log;
       setWeightInput(
@@ -260,12 +290,12 @@ export default function ProgressPage() {
       }
       setError(err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลสถิติได้');
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
   }
 
   useEffect(() => {
-    void loadData(range);
+    void loadData(range, !dashboard);
   }, [range]);
 
   async function handleSaveCheckIn(e: React.FormEvent) {
@@ -275,14 +305,22 @@ export default function ProgressPage() {
     setNotice(null);
     setError(null);
     try {
-      await webApi.upsertDailyLog(dashboard.today.date, {
+      const res = await webApi.upsertDailyLog(dashboard.today.date, {
         mode_id: dashboard.active_mode?.id ?? null,
         morning_weight_kg: weightInput ? Number(weightInput) : null,
         sleep_hours: sleepInput ? Number(sleepInput) : null,
         energy_level: energyInput ? Number(energyInput) : null,
       });
+      setDashboard((prev) =>
+        prev ? { ...prev, today: { ...prev.today, log: res.log } } : prev,
+      );
+      setLogs((prev) => {
+        const exists = prev.some((l) => l.log_date === res.log.log_date);
+        return exists
+          ? prev.map((l) => (l.log_date === res.log.log_date ? res.log : l))
+          : [...prev, res.log];
+      });
       setNotice('บันทึกข้อมูลเช็กอินประจำวันเรียบร้อยแล้ว');
-      await loadData(range);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'บันทึกข้อมูลไม่สำเร็จ');
     } finally {
@@ -291,6 +329,24 @@ export default function ProgressPage() {
   }
 
   const targetKcal = dashboard?.active_mode?.target_calories ?? dashboard?.metrics?.target_calories ?? 0;
+  const bodyWeightKg = dashboard?.profile?.current_weight_kg ?? null;
+
+  const burnByDayOfWeek = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const wt of workouts) {
+      map.set(wt.day_of_week, estimateWorkoutCalories(wt.exercises ?? [], bodyWeightKg));
+    }
+    return map;
+  }, [workouts, bodyWeightKg]);
+
+  const getBurnForLog = useMemo(
+    () => (log: DailyLog) => {
+      if (!log.workout_completed) return 0;
+      const dow = getIsoDayOfWeekUtc(log.log_date);
+      return burnByDayOfWeek.get(dow) ?? 0;
+    },
+    [burnByDayOfWeek],
+  );
 
   const stats = useMemo(() => {
     const sorted = [...logs].sort((a, b) => a.log_date.localeCompare(b.log_date));
@@ -311,10 +367,21 @@ export default function ProgressPage() {
         ? Math.round((latestWeight - firstWeight) * 10) / 10
         : null;
 
+    const totalIntake = calLogs.reduce((s, l) => s + (l.actual_calories ?? 0), 0);
+    const totalBurnOnCalDays = calLogs.reduce((s, l) => s + getBurnForLog(l), 0);
     const avgCalories =
       calLogs.length > 0
-        ? Math.round(calLogs.reduce((s, l) => s + (l.actual_calories ?? 0), 0) / calLogs.length)
+        ? Math.round(totalIntake / calLogs.length)
         : null;
+    const avgNetCalories =
+      calLogs.length > 0
+        ? Math.round(
+            calLogs.reduce((s, l) => s + Math.max(0, (l.actual_calories ?? 0) - getBurnForLog(l)), 0) /
+              calLogs.length,
+          )
+        : null;
+    const avgBurn =
+      calLogs.length > 0 ? Math.round(totalBurnOnCalDays / calLogs.length) : 0;
 
     const avgSleep =
       sleepLogs.length > 0
@@ -332,12 +399,14 @@ export default function ProgressPage() {
       latestWeight,
       weightDelta,
       avgCalories,
+      avgNetCalories,
+      avgBurn,
       avgSleep,
       workoutsDone,
       plannedWorkouts,
       calDaysCount: calLogs.length,
     };
-  }, [logs, dashboard, range]);
+  }, [logs, dashboard, range, getBurnForLog]);
 
   const weeklyReview = dashboard?.weekly_review ?? null;
 
@@ -398,13 +467,15 @@ export default function ProgressPage() {
         </div>
 
         <div className="card-surface p-4">
-          <p className="text-[11px] font-medium text-[#5C6B64]">แคลอรีเฉลี่ย/วัน</p>
+          <p className="text-[11px] font-medium text-[#5C6B64]">แคลอรีสุทธิเฉลี่ย/วัน (Net)</p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-[#18221E]">
-            {stats.avgCalories !== null ? `${stats.avgCalories.toLocaleString()}` : '—'}
+            {stats.avgNetCalories !== null ? `${stats.avgNetCalories.toLocaleString()}` : '—'}
           </p>
           <p className="mt-0.5 text-[11px] text-[#5C6B64]">
-            {targetKcal > 0
-              ? `เป้าหมาย ${targetKcal.toLocaleString()} kcal (${stats.calDaysCount} วัน)`
+            {stats.avgCalories !== null
+              ? stats.avgBurn > 0
+                ? `กิน ${stats.avgCalories.toLocaleString()} - ซ้อม ${stats.avgBurn.toLocaleString()} kcal`
+                : `กินเฉลี่ย ${stats.avgCalories.toLocaleString()} kcal (${stats.calDaysCount} วัน)`
               : `จาก ${stats.calDaysCount} วันที่บันทึก`}
           </p>
         </div>
@@ -512,7 +583,7 @@ export default function ProgressPage() {
 
           <section className="card-surface p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#18221E]">แคลอรีที่กินเทียบเป้าหมาย</h2>
+              <h2 className="text-sm font-semibold text-[#18221E]">แคลอรีสุทธิ (Net) เทียบเป้าหมาย</h2>
               <div className="flex items-center gap-3 text-[11px] text-[#5C6B64]">
                 <span className="inline-flex items-center gap-1">
                   <span className="h-2.5 w-2.5 rounded-full bg-[#2D5A47]" /> ในเป้า
@@ -522,7 +593,7 @@ export default function ProgressPage() {
                 </span>
               </div>
             </div>
-            <CalorieBarChart logs={logs} targetKcal={targetKcal} />
+            <CalorieBarChart logs={logs} targetKcal={targetKcal} getBurnForLog={getBurnForLog} />
           </section>
         </div>
       )}
@@ -592,7 +663,9 @@ export default function ProgressPage() {
                 <tr>
                   <th className="px-5 py-3 font-medium">วันที่</th>
                   <th className="px-4 py-3 font-medium">น้ำหนัก</th>
-                  <th className="px-4 py-3 font-medium">แคลอรี</th>
+                  <th className="px-4 py-3 font-medium">กิน</th>
+                  <th className="px-4 py-3 font-medium">ซ้อม (เผา)</th>
+                  <th className="px-4 py-3 font-medium">สุทธิ (Net)</th>
                   <th className="px-4 py-3 font-medium">P / C / F</th>
                   <th className="px-4 py-3 font-medium">การนอน</th>
                   <th className="px-5 py-3 font-medium">การฝึก</th>
@@ -602,10 +675,10 @@ export default function ProgressPage() {
                 {[...logs]
                   .sort((a, b) => b.log_date.localeCompare(a.log_date))
                   .map((log) => {
-                    const diff =
-                      log.actual_calories !== null && targetKcal > 0
-                        ? log.actual_calories - targetKcal
-                        : null;
+                    const intake = log.actual_calories;
+                    const burn = getBurnForLog(log);
+                    const net = intake !== null ? Math.max(0, intake - burn) : null;
+                    const diff = net !== null && targetKcal > 0 ? net - targetKcal : null;
                     return (
                       <tr key={log.log_date} className="hover:bg-[#F6F8F6]/70">
                         <td className="px-5 py-3 font-medium text-[#18221E]">
@@ -614,10 +687,16 @@ export default function ProgressPage() {
                         <td className="px-4 py-3 tabular-nums text-[#18221E]">
                           {log.morning_weight_kg !== null ? `${log.morning_weight_kg} กก.` : '—'}
                         </td>
+                        <td className="px-4 py-3 tabular-nums text-[#5C6B64]">
+                          {intake !== null ? intake.toLocaleString() : '—'}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-[#2D5A47]">
+                          {burn > 0 ? `-${burn.toLocaleString()}` : '—'}
+                        </td>
                         <td className="px-4 py-3 tabular-nums">
-                          {log.actual_calories !== null ? (
+                          {net !== null ? (
                             <span className="font-semibold text-[#18221E]">
-                              {log.actual_calories.toLocaleString()}
+                              {net.toLocaleString()}
                             </span>
                           ) : (
                             '—'
