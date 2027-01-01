@@ -44,4 +44,163 @@
   .pill-idle {
     @apply border-[#DFE6E1] bg-white text-[#5C6B64] hover:border-[#6B9B84] hover:text-[#2D5A47];
   }
+
+  /* Reactive UI Enter / Exit / Layout Transitions */
+  .animate-card-in {
+    animation: ui-card-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-item-in {
+    animation: ui-item-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-panel-in {
+    animation: ui-panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-notice-in {
+    animation: ui-notice-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-pill-in {
+    animation: ui-pill-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-modal-backdrop {
+    animation: ui-fade-in 180ms ease-out both;
+  }
+
+  .animate-modal-in {
+    animation: ui-modal-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animated-list-row {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    transition:
+      grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 200ms ease,
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .animated-list-row[data-removing='true'] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: translateX(-10px) scale(0.98);
+    pointer-events: none;
+  }
+
+  .animated-list-row > .animated-list-row-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .animated-card-exit {
+    transition:
+      opacity 220ms ease,
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms ease,
+      border-color 220ms ease,
+      background-color 220ms ease;
+  }
+
+  .animated-card-exit[data-removing='true'] {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.95);
+    pointer-events: none;
+  }
+}
+
+@keyframes ui-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ui-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ui-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ui-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ui-pill-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-in,
+  .animate-item-in,
+  .animate-panel-in,
+  .animate-notice-in,
+  .animate-pill-in,
+  .animate-modal-backdrop,
+  .animate-modal-in {
+    animation: none;
+  }
+
+  .animated-list-row,
+  .animated-card-exit {
+    transition: none;
+  }
 }

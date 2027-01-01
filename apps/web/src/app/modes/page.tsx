@@ -2,6 +2,7 @@
 
 import type { EquipmentLevel, GoalType, PlanMode } from '@healthy/shared-types';
 import { useEffect, useState } from 'react';
+import { AnimatedCard, useAnimatedRemoval } from '@/components/AnimatedPresence';
 import { webApi } from '@/lib/api';
 import { EQUIPMENT_LABEL_MAP, EQUIPMENT_OPTIONS } from '@/lib/options';
 
@@ -27,9 +28,11 @@ export default function ModesPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [selectedEquipment, setSelectedEquipment] = useState<EquipmentLevel[]>(['full_gym']);
+  const { isRemoving: isModeRemoving, triggerRemove: triggerModeRemove, cancelRemove: cancelModeRemove } =
+    useAnimatedRemoval(260);
 
-  async function loadModes() {
-    setLoading(true);
+  async function loadModes(showSkeleton = true) {
+    if (showSkeleton) setLoading(true);
     setError(null);
     try {
       const [meRes, modesRes] = await Promise.all([webApi.getMe(), webApi.listModes()]);
@@ -40,7 +43,7 @@ export default function ModesPage() {
         err instanceof Error ? err.message : 'กรุณาเริ่มต้นใช้งานผ่านหน้า Onboarding ก่อนจัดการโหมด',
       );
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
   }
 
@@ -89,7 +92,7 @@ export default function ModesPage() {
       const targetCalories = form.target_calories ? Number(form.target_calories) : undefined;
       const primaryEquipment = selectedEquipment[0] ?? form.equipment_level;
       if (editingId) {
-        await webApi.updateMode(editingId, {
+        const updated = await webApi.updateMode(editingId, {
           name: form.name.trim(),
           goal_type: form.goal_type,
           target_calories: targetCalories,
@@ -102,6 +105,7 @@ export default function ModesPage() {
         if (selectedEquipment.length > 1) {
           await webApi.generateModePlan(editingId, selectedEquipment);
         }
+        setModes((prev) => prev.map((m) => (m.id === editingId ? updated.mode : m)));
         setNotice(
           selectedEquipment.length > 1
             ? `อัปเดตโหมด "${form.name}" และคำนวณตารางซ้อมจากอุปกรณ์ ${selectedEquipment.length} ประเภทแล้ว`
@@ -121,6 +125,7 @@ export default function ModesPage() {
         if (selectedEquipment.length > 1) {
           await webApi.generateModePlan(created.mode.id, selectedEquipment);
         }
+        setModes((prev) => [created.mode, ...prev]);
         setNotice(
           selectedEquipment.length > 1
             ? `สร้างโหมด "${form.name}" และคำนวณตารางซ้อมจากอุปกรณ์ ${selectedEquipment.length} ประเภทแล้ว`
@@ -128,21 +133,35 @@ export default function ModesPage() {
         );
       }
       setShowForm(false);
-      await loadModes();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'บันทึกโหมดไม่สำเร็จ');
     }
   }
 
   async function handleDuplicate(mode: PlanMode) {
-    await webApi.duplicateMode(mode.id, `${mode.name} (Copy)`);
-    setNotice(`คัดลอกโหมด "${mode.name}" แล้ว`);
-    await loadModes();
+    setError(null);
+    try {
+      const res = await webApi.duplicateMode(mode.id, `${mode.name} (Copy)`);
+      setModes((prev) => [...prev, res.mode]);
+      setNotice(`คัดลอกโหมด "${mode.name}" แล้ว`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'คัดลอกโหมดไม่สำเร็จ');
+    }
   }
 
   async function handlePin(mode: PlanMode) {
-    await webApi.pinMode(mode.id, !mode.is_pinned);
-    await loadModes();
+    const prevModes = modes;
+    setError(null);
+    setModes((prev) =>
+      prev.map((m) => (m.id === mode.id ? { ...m, is_pinned: !mode.is_pinned } : m)),
+    );
+    try {
+      const res = await webApi.pinMode(mode.id, !mode.is_pinned);
+      setModes((prev) => prev.map((m) => (m.id === mode.id ? res.mode : m)));
+    } catch (err) {
+      setModes(prevModes);
+      setError(err instanceof Error ? err.message : 'ปักหมุดโหมดไม่สำเร็จ');
+    }
   }
 
   async function handleActivate(mode: PlanMode) {
@@ -152,9 +171,21 @@ export default function ModesPage() {
   }
 
   async function handleDelete(mode: PlanMode) {
-    await webApi.deleteMode(mode.id);
-    setNotice(`ลบโหมด "${mode.name}" แล้ว`);
-    await loadModes();
+    setError(null);
+    const deletePromise = webApi.deleteMode(mode.id);
+
+    triggerModeRemove(mode.id, () => {
+      setModes((prev) => prev.filter((m) => m.id !== mode.id));
+    });
+
+    try {
+      await deletePromise;
+      setNotice(`ลบโหมด "${mode.name}" แล้ว`);
+    } catch (err) {
+      cancelModeRemove(mode.id);
+      setModes((prev) => (prev.some((m) => m.id === mode.id) ? prev : [...prev, mode]));
+      setError(err instanceof Error ? err.message : 'ลบโหมดไม่สำเร็จ');
+    }
   }
 
   return (
@@ -176,12 +207,18 @@ export default function ModesPage() {
       </div>
 
       {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+        <div
+          key={notice}
+          className="animate-notice-in rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
+        >
           {notice}
         </div>
       )}
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+        <div
+          key={error}
+          className="animate-notice-in rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700"
+        >
           {error}
         </div>
       )}
@@ -189,7 +226,7 @@ export default function ModesPage() {
       {showForm && (
         <form
           onSubmit={handleSave}
-          className="card-surface p-6"
+          className="card-surface animate-panel-in p-6"
         >
           <h2 className="text-lg font-bold text-slate-900">
             {editingId ? 'แก้ไขโหมดแผนการ' : 'สร้างโหมดแผนการใหม่'}
@@ -334,9 +371,10 @@ export default function ModesPage() {
           {modes.map((mode) => {
             const isActive = mode.id === activeModeId;
             return (
-              <article
+              <AnimatedCard
                 key={mode.id}
-                className={`card-surface p-5 transition ${
+                isRemoving={isModeRemoving(mode.id)}
+                className={`card-surface p-5 ${
                   isActive ? 'border-[#2D5A47] ring-2 ring-[#6B9B84]/35' : ''
                 }`}
               >
@@ -404,13 +442,14 @@ export default function ModesPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={isModeRemoving(mode.id)}
                     onClick={() => handleDelete(mode)}
-                    className="ml-auto rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                    className="ml-auto rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 active:scale-95 disabled:opacity-50"
                   >
                     ลบ
                   </button>
                 </div>
-              </article>
+              </AnimatedCard>
             );
           })}
         </div>

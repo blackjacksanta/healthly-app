@@ -3,6 +3,7 @@
 import type { EquipmentLevel, PlanMode, WorkoutExercise, WorkoutTemplate } from '@healthy/shared-types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { AnimatedListItem, useAnimatedRemoval } from '@/components/AnimatedPresence';
 import { ExercisePickerModal } from '@/components/ExercisePickerModal';
 import { InfoReferenceButton } from '@/components/InfoReferenceButton';
 import { MuscleDiagram } from '@/components/MuscleDiagram';
@@ -44,9 +45,11 @@ export default function WorkoutsPage() {
   const [addingForTemplate, setAddingForTemplate] = useState<string | null>(null);
   const [editingEx, setEditingEx] = useState<WorkoutExercise | null>(null);
   const [detailEx, setDetailEx] = useState<WorkoutExercise | null>(null);
+  const { isRemoving: isExRemoving, triggerRemove: triggerExRemove, cancelRemove: cancelExRemove } =
+    useAnimatedRemoval(260);
 
-  async function loadAll() {
-    setLoading(true);
+  async function loadAll(showSkeleton = true) {
+    if (showSkeleton) setLoading(true);
     setError(null);
     try {
       const dash = await webApi.getDashboard();
@@ -71,7 +74,7 @@ export default function WorkoutsPage() {
         err instanceof Error ? err.message : 'กรุณาเริ่มต้นใช้งานผ่านหน้า Onboarding ก่อน',
       );
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
   }
 
@@ -99,7 +102,7 @@ export default function WorkoutsPage() {
       setNotice(
         `สร้างโปรแกรมฝึกใหม่เรียบร้อยแล้ว (${res.workouts_created} วัน/สัปดาห์ จากอุปกรณ์ ${selectedEquipment.length} ประเภท)`,
       );
-      await loadAll();
+      await loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'สร้างโปรแกรมฝึกไม่สำเร็จ');
     } finally {
@@ -132,15 +135,53 @@ export default function WorkoutsPage() {
   }
 
   async function handleReschedule(templateId: string, dayOfWeek: number) {
-    await webApi.rescheduleWorkout(templateId, dayOfWeek);
-    setNotice(`เลื่อนวันฝึกไปเป็นวัน${DAY_NAMES[dayOfWeek]}แล้ว`);
-    await loadAll();
+    const prevWorkouts = workouts;
+    setError(null);
+    setWorkouts((prev) =>
+      prev.map((wt) => (wt.id === templateId ? { ...wt, day_of_week: dayOfWeek } : wt)),
+    );
+    try {
+      await webApi.rescheduleWorkout(templateId, dayOfWeek);
+      setNotice(`เลื่อนวันฝึกไปเป็นวัน${DAY_NAMES[dayOfWeek]}แล้ว`);
+    } catch (err) {
+      setWorkouts(prevWorkouts);
+      setError(err instanceof Error ? err.message : 'เลื่อนวันฝึกไม่สำเร็จ');
+    }
   }
 
   async function handleDeleteExercise(exerciseId: string) {
-    await webApi.deleteExercise(exerciseId);
-    setNotice('ลบท่าฝึกแล้ว');
-    await loadAll();
+    setError(null);
+    const parentWorkout = workouts.find((wt) => (wt.exercises ?? []).some((ex) => ex.id === exerciseId));
+    const snapshot = parentWorkout?.exercises?.find((ex) => ex.id === exerciseId);
+    const deletePromise = webApi.deleteExercise(exerciseId);
+
+    triggerExRemove(exerciseId, () => {
+      setWorkouts((prev) =>
+        prev.map((wt) => ({
+          ...wt,
+          exercises: (wt.exercises ?? []).filter((ex) => ex.id !== exerciseId),
+        })),
+      );
+    });
+
+    try {
+      await deletePromise;
+      setNotice('ลบท่าฝึกแล้ว');
+    } catch (err) {
+      cancelExRemove(exerciseId);
+      if (parentWorkout && snapshot) {
+        setWorkouts((prev) =>
+          prev.map((wt) => {
+            if (wt.id !== parentWorkout.id) return wt;
+            const list = wt.exercises ?? [];
+            return list.some((ex) => ex.id === exerciseId)
+              ? wt
+              : { ...wt, exercises: [...list, snapshot] };
+          }),
+        );
+      }
+      setError(err instanceof Error ? err.message : 'ลบท่าฝึกไม่สำเร็จ');
+    }
   }
 
   if (loading) {
@@ -318,12 +359,18 @@ export default function WorkoutsPage() {
       </section>
 
       {notice && (
-        <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-medium text-teal-900">
+        <div
+          key={notice}
+          className="animate-notice-in rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-medium text-teal-900"
+        >
           {notice}
         </div>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+        <div
+          key={error}
+          className="animate-notice-in rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700"
+        >
           {error}
         </div>
       )}
@@ -337,7 +384,7 @@ export default function WorkoutsPage() {
           {workouts.map((wt) => {
             const dayKcal = estimateWorkoutCalories(wt.exercises ?? [], bodyWeightKg);
             return (
-              <article key={wt.id} className="card-surface p-5">
+              <article key={wt.id} className="card-surface animate-card-in p-5 transition-all duration-300">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
                   <div>
                     <div className="flex items-center gap-2">
@@ -380,47 +427,50 @@ export default function WorkoutsPage() {
                       bodyWeightKg,
                     );
                     return (
-                      <li key={ex.id} className="flex items-start justify-between gap-3 py-3">
-                        <button
-                          type="button"
-                          onClick={() => setDetailEx(ex)}
-                          className="flex flex-1 items-start gap-3 text-left transition hover:opacity-85"
-                        >
-                          <div className="shrink-0 rounded-lg border border-zinc-200 bg-zinc-50 p-1">
-                            <MuscleDiagram muscles={insight.muscles} compact />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-zinc-900">{ex.exercise_name}</p>
-                            <p className="mt-0.5 text-xs tabular-nums text-zinc-500">
-                              {ex.sets} เซต × {ex.reps} · พัก {ex.rest_sec}วิ ·{' '}
-                              <span className="font-medium text-zinc-700">~{exKcal} kcal</span>
-                            </p>
-                            <p className="mt-1 text-xs font-medium text-teal-800">
-                              น้ำหนักแนะนำ: {insight.weight_range}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-zinc-400">
-                              กล้ามเนื้อ: {insight.muscles.map((m) => MUSCLE_LABELS_TH[m]).join(', ')}
-                            </p>
-                          </div>
-                        </button>
+                      <AnimatedListItem key={ex.id} isRemoving={isExRemoving(ex.id)}>
+                        <div className="flex items-start justify-between gap-3 py-3">
+                          <button
+                            type="button"
+                            onClick={() => setDetailEx(ex)}
+                            className="flex flex-1 items-start gap-3 text-left transition hover:opacity-85"
+                          >
+                            <div className="shrink-0 rounded-lg border border-zinc-200 bg-zinc-50 p-1">
+                              <MuscleDiagram muscles={insight.muscles} compact />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium text-zinc-900">{ex.exercise_name}</p>
+                              <p className="mt-0.5 text-xs tabular-nums text-zinc-500">
+                                {ex.sets} เซต × {ex.reps} · พัก {ex.rest_sec}วิ ·{' '}
+                                <span className="font-medium text-zinc-700">~{exKcal} kcal</span>
+                              </p>
+                              <p className="mt-1 text-xs font-medium text-teal-800">
+                                น้ำหนักแนะนำ: {insight.weight_range}
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-zinc-400">
+                                กล้ามเนื้อ: {insight.muscles.map((m) => MUSCLE_LABELS_TH[m]).join(', ')}
+                              </p>
+                            </div>
+                          </button>
 
-                        <div className="flex shrink-0 flex-col gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setEditingEx(ex)}
-                            className="rounded-md border border-zinc-200 px-2 py-1 text-[11px] text-zinc-600 hover:bg-zinc-50"
-                          >
-                            สลับ/แก้
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteExercise(ex.id)}
-                            className="rounded-md px-2 py-1 text-[11px] text-red-600 hover:bg-red-50"
-                          >
-                            ลบ
-                          </button>
+                          <div className="flex shrink-0 flex-col gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditingEx(ex)}
+                              className="rounded-md border border-zinc-200 px-2 py-1 text-[11px] text-zinc-600 transition hover:bg-zinc-50 active:scale-95"
+                            >
+                              สลับ/แก้
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isExRemoving(ex.id)}
+                              onClick={() => handleDeleteExercise(ex.id)}
+                              className="rounded-md px-2 py-1 text-[11px] text-red-600 transition hover:bg-red-50 active:scale-95 disabled:opacity-50"
+                            >
+                              ลบ
+                            </button>
+                          </div>
                         </div>
-                      </li>
+                      </AnimatedListItem>
                     );
                   })}
                 </ul>
@@ -450,11 +500,11 @@ export default function WorkoutsPage() {
         );
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]"
+            className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]"
             onClick={() => setDetailEx(null)}
           >
             <div
-              className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-6 shadow-xl"
+              className="animate-modal-in w-full max-w-md rounded-xl border border-zinc-200 bg-white p-6 shadow-xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-3">
@@ -518,10 +568,16 @@ export default function WorkoutsPage() {
           selectedEquipment={selectedEquipment}
           onCancel={() => setAddingForTemplate(null)}
           onSubmit={async (payload) => {
-            await webApi.addExercise(addingForTemplate, payload);
+            const res = await webApi.addExercise(addingForTemplate, payload);
+            setWorkouts((prev) =>
+              prev.map((wt) =>
+                wt.id === addingForTemplate
+                  ? { ...wt, exercises: [...(wt.exercises ?? []), res.exercise] }
+                  : wt,
+              ),
+            );
             setAddingForTemplate(null);
             setNotice(`เพิ่มท่า "${payload.exercise_name}" แล้ว`);
-            await loadAll();
           }}
         />
       )}
@@ -536,10 +592,17 @@ export default function WorkoutsPage() {
           initial={editingEx}
           onCancel={() => setEditingEx(null)}
           onSubmit={async (payload) => {
-            await webApi.updateExercise(editingEx.id, payload);
+            const res = await webApi.updateExercise(editingEx.id, payload);
+            setWorkouts((prev) =>
+              prev.map((wt) => ({
+                ...wt,
+                exercises: (wt.exercises ?? []).map((ex) =>
+                  ex.id === editingEx.id ? res.exercise : ex,
+                ),
+              })),
+            );
             setEditingEx(null);
             setNotice(`อัปเดตท่า "${payload.exercise_name}" แล้ว`);
-            await loadAll();
           }}
         />
       )}

@@ -4,6 +4,7 @@ import type { DailyLog, MealRebalanceResult, MealTemplate, PlanMode } from '@hea
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AiMealAnalyzerCard } from '@/components/AiMealAnalyzerCard';
+import { AnimatedListItem, useAnimatedRemoval } from '@/components/AnimatedPresence';
 import { FoodPickerModal } from '@/components/FoodPickerModal';
 import { FoodThumbnail } from '@/components/FoodThumbnail';
 import { InfoReferenceButton } from '@/components/InfoReferenceButton';
@@ -131,9 +132,11 @@ export default function NutritionPage() {
   // Rebalance calculator
   const [completedOrders, setCompletedOrders] = useState<number[]>([]);
   const [rebalance, setRebalance] = useState<MealRebalanceResult | null>(null);
+  const { isRemoving: isMealRemoving, triggerRemove: triggerMealRemove, cancelRemove: cancelMealRemove } =
+    useAnimatedRemoval(260);
 
-  async function loadAll() {
-    setLoading(true);
+  async function loadAll(showSkeleton = true) {
+    if (showSkeleton) setLoading(true);
     setError(null);
     try {
       const dash = await webApi.getDashboard();
@@ -149,7 +152,7 @@ export default function NutritionPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ไม่สามารถโหลดแผนอาหารได้');
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
   }
 
@@ -352,7 +355,7 @@ export default function NutritionPage() {
     try {
       const res = await webApi.generateModePlan(activeMode.id);
       setNotice(`รีเซ็ตแผนอาหารใหม่เรียบร้อยแล้ว (${res.meals_created} มื้อ)`);
-      await loadAll();
+      await loadAll(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ไม่สามารถสร้างแผนอาหารได้');
     } finally {
@@ -368,16 +371,31 @@ export default function NutritionPage() {
     fat_g: number;
   }) {
     if (!editingMeal) return;
-    await webApi.swapMeal(editingMeal.id, patch);
+    const res = await webApi.swapMeal(editingMeal.id, patch);
+    setMeals((prev) => prev.map((m) => (m.id === editingMeal.id ? res.meal : m)));
     setEditingMeal(null);
     setNotice('อัปเดตเมนูอาหารเรียบร้อยแล้ว');
-    await loadAll();
   }
 
   async function handleDeleteMealItem(mealId: string) {
-    await webApi.deleteMealItem(mealId);
-    setNotice('ลบเมนูออกจากมื้อแล้ว');
-    await loadAll();
+    setError(null);
+    const snapshot = meals.find((m) => m.id === mealId);
+    const deletePromise = webApi.deleteMealItem(mealId);
+
+    triggerMealRemove(mealId, () => {
+      setMeals((prev) => prev.filter((m) => m.id !== mealId));
+    });
+
+    try {
+      await deletePromise;
+      setNotice('ลบเมนูออกจากมื้อแล้ว');
+    } catch (err) {
+      cancelMealRemove(mealId);
+      if (snapshot) {
+        setMeals((prev) => (prev.some((m) => m.id === mealId) ? prev : [...prev, snapshot]));
+      }
+      setError(err instanceof Error ? err.message : 'ลบเมนูไม่สำเร็จ');
+    }
   }
 
   async function handleAppendPickedFood() {
@@ -390,7 +408,7 @@ export default function NutritionPage() {
           ? `${Math.round(pickedGrams)}g`
           : `${portionQty} × ${pickedFood.serving_label}`;
 
-      await webApi.addMealItem(activeMode.id, {
+      const res = await webApi.addMealItem(activeMode.id, {
         meal_order: targetMealOrder,
         meal_name: `${pickedFood.name} (${portionText})`,
         target_kcal: pickedNutrition.kcal,
@@ -398,9 +416,9 @@ export default function NutritionPage() {
         carbs_g: pickedNutrition.c,
         fat_g: pickedNutrition.f,
       });
+      setMeals((prev) => [...prev, res.meal]);
       setNotice(`เพิ่ม "${pickedFood.name}" เข้ามื้อที่ ${targetMealOrder} เรียบร้อยแล้ว`);
       setPickedFood(null);
-      await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'เพิ่มเมนูไม่สำเร็จ');
     } finally {
@@ -595,7 +613,7 @@ export default function NutritionPage() {
             <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
               <span>เพิ่งบันทึก:</span>
               {recentLogged.map((r, i) => (
-                <span key={`${r.label}-${i}`} className="rounded bg-zinc-100 px-2 py-0.5 text-zinc-700">
+                <span key={`${r.label}-${i}`} className="animate-pill-in rounded bg-zinc-100 px-2 py-0.5 text-zinc-700">
                   {r.label} (+{r.kcal})
                 </span>
               ))}
@@ -603,7 +621,7 @@ export default function NutritionPage() {
           )}
 
           {rebalance && (
-            <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs">
+            <div className="animate-panel-in mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs">
               <p className="font-semibold text-zinc-900">
                 {rebalance.is_over_budget
                   ? `เกินงบวันนี้ ${Math.abs(rebalance.calorie_delta)} kcal`
@@ -615,12 +633,18 @@ export default function NutritionPage() {
       </section>
 
       {notice && (
-        <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-medium text-teal-900">
+        <div
+          key={notice}
+          className="animate-notice-in rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-medium text-teal-900"
+        >
           {notice}
         </div>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+        <div
+          key={error}
+          className="animate-notice-in rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700"
+        >
           {error}
         </div>
       )}
@@ -644,7 +668,7 @@ export default function NutritionPage() {
             return (
               <article
                 key={group.meal_order}
-                className={`card-surface flex flex-col p-4 ${checked ? 'bg-zinc-50 opacity-85' : ''}`}
+                className={`card-surface animate-card-in flex flex-col p-4 transition-all duration-300 ${checked ? 'bg-zinc-50 opacity-85' : ''}`}
               >
                 {/* Meal Slot Header */}
                 <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-3">
@@ -678,33 +702,36 @@ export default function NutritionPage() {
                 ) : (
                   <ul className="mt-2 flex-1 divide-y divide-zinc-100">
                     {group.items.map((item) => (
-                      <li key={item.id} className="flex items-center gap-3 py-2.5">
-                        <FoodThumbnail name={item.meal_name} className="h-14 w-14" />
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-xs font-semibold text-zinc-900">
-                            {item.meal_name}
-                          </p>
-                          <p className="mt-0.5 text-[11px] tabular-nums text-zinc-500">
-                            {item.target_kcal} kcal · P{item.protein_g} C{item.carbs_g} F{item.fat_g}
-                          </p>
+                      <AnimatedListItem key={item.id} isRemoving={isMealRemoving(item.id)}>
+                        <div className="flex items-center gap-3 py-2.5">
+                          <FoodThumbnail name={item.meal_name} className="h-14 w-14" />
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 text-xs font-semibold text-zinc-900">
+                              {item.meal_name}
+                            </p>
+                            <p className="mt-0.5 text-[11px] tabular-nums text-zinc-500">
+                              {item.target_kcal} kcal · P{item.protein_g} C{item.carbs_g} F{item.fat_g}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-col gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditingMeal(item)}
+                              className="rounded border border-zinc-200 px-2 py-0.5 text-[10px] text-zinc-700 transition hover:bg-zinc-50 active:scale-95"
+                            >
+                              เปลี่ยน
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isMealRemoving(item.id)}
+                              onClick={() => handleDeleteMealItem(item.id)}
+                              className="rounded px-2 py-0.5 text-[10px] text-red-600 transition hover:bg-red-50 active:scale-95 disabled:opacity-50"
+                            >
+                              ลบ
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex shrink-0 flex-col gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setEditingMeal(item)}
-                            className="rounded border border-zinc-200 px-2 py-0.5 text-[10px] text-zinc-700 hover:bg-zinc-50"
-                          >
-                            เปลี่ยน
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteMealItem(item.id)}
-                            className="rounded px-2 py-0.5 text-[10px] text-red-600 hover:bg-red-50"
-                          >
-                            ลบ
-                          </button>
-                        </div>
-                      </li>
+                      </AnimatedListItem>
                     ))}
                   </ul>
                 )}
@@ -727,9 +754,9 @@ export default function NutritionPage() {
         mealOrders={mealGroups.map((g) => g.meal_order)}
         defaultMealOrder={targetMealOrder}
         onAddToMeal={async (payload) => {
-          await webApi.addMealItem(activeMode.id, payload);
+          const res = await webApi.addMealItem(activeMode.id, payload);
+          setMeals((prev) => [...prev, res.meal]);
           setNotice(`เพิ่ม "${payload.meal_name}" เข้ามื้อที่ ${payload.meal_order} เรียบร้อยแล้ว`);
-          await loadAll();
         }}
         onLogToday={async (payload) => {
           await addIntakeToTodayLog(payload);
@@ -812,7 +839,7 @@ export default function NutritionPage() {
 
         {/* Selected Food Live Nutrition Panel */}
         {pickedFood && pickedNutrition && (
-          <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-4">
+          <div key={pickedFood.id} className="animate-panel-in rounded-xl border border-teal-200 bg-teal-50/40 p-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <FoodThumbnail
                 name={pickedFood.name}

@@ -106,8 +106,8 @@ export default function DashboardPage() {
   const [rebalanceResult, setRebalanceResult] = useState<MealRebalanceResult | null>(null);
   const [rebalanceError, setRebalanceError] = useState<string | null>(null);
 
-  async function loadData() {
-    setLoading(true);
+  async function loadData(showSkeleton = true) {
+    if (showSkeleton) setLoading(true);
     try {
       const [dash, modesRes] = await Promise.all([webApi.getDashboard(), webApi.listModes()]);
       setDashboard(dash);
@@ -118,9 +118,9 @@ export default function DashboardPage() {
         router.replace('/login');
         return;
       }
-      setDashboard(null);
+      if (showSkeleton) setDashboard(null);
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
   }
 
@@ -135,7 +135,7 @@ export default function DashboardPage() {
       if (when === 'today') {
         await webApi.activateMode(pendingMode.id);
         setSwitchNotice(`สลับไปใช้โหมด "${pendingMode.name}" มีผลตั้งแต่วันนี้แล้ว`);
-        await loadData();
+        await loadData(false);
       } else {
         const nextMonday = getNextMondayIso();
         localStorage.setItem(
@@ -179,11 +179,36 @@ export default function DashboardPage() {
   async function handleToggleWorkoutDone() {
     if (!dashboard) return;
     const current = dashboard.today.log?.workout_completed ?? false;
-    await webApi.upsertDailyLog(dashboard.today.date, {
-      mode_id: dashboard.active_mode?.id ?? null,
-      workout_completed: !current,
-    });
-    await loadData();
+    const next = !current;
+    const prevLog = dashboard.today.log;
+    setDashboard((prev) =>
+      prev
+        ? {
+            ...prev,
+            today: {
+              ...prev.today,
+              log: prev.today.log
+                ? { ...prev.today.log, workout_completed: next }
+                : null,
+            },
+          }
+        : prev,
+    );
+    try {
+      const res = await webApi.upsertDailyLog(dashboard.today.date, {
+        mode_id: dashboard.active_mode?.id ?? null,
+        workout_completed: next,
+      });
+      setDashboard((prev) =>
+        prev
+          ? { ...prev, today: { ...prev.today, log: res.log } }
+          : prev,
+      );
+    } catch {
+      setDashboard((prev) =>
+        prev ? { ...prev, today: { ...prev.today, log: prevLog } } : prev,
+      );
+    }
   }
 
   if (loading || !dashboard) {
@@ -279,7 +304,10 @@ export default function DashboardPage() {
         </div>
 
         {switchNotice && (
-          <div className="mt-3 flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900">
+          <div
+            key={switchNotice}
+            className="animate-notice-in mt-3 flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900"
+          >
             <IconCheck className="h-3.5 w-3.5 shrink-0" />
             <span>{switchNotice}</span>
           </div>
@@ -408,7 +436,7 @@ export default function DashboardPage() {
             </div>
             {rebalanceError && <p className="mt-1.5 text-xs text-red-600">{rebalanceError}</p>}
             {rebalanceResult && (
-              <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-800">
+              <div className="animate-panel-in mt-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-800">
                 {rebalanceResult.is_over_budget
                   ? `เกินงบวันนี้ ${Math.abs(rebalanceResult.calorie_delta)} kcal`
                   : `คงเหลือ ${rebalanceResult.remaining_totals.calories} kcal (${rebalanceResult.meals.length} มื้อที่เหลือ)`}
@@ -509,11 +537,11 @@ export default function DashboardPage() {
       {/* Mode Switch Modal */}
       {pendingMode && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]"
+          className="animate-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 shadow-xl">
+          <div className="animate-modal-in w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 shadow-xl">
             <h2 className="text-base font-semibold text-zinc-950">
               เริ่มใช้โหมด &ldquo;{pendingMode.name}&rdquo; เมื่อไหร่
             </h2>

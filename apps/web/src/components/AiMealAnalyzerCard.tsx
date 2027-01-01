@@ -243,7 +243,7 @@ export function AiMealAnalyzerCard({
 
       {/* BYOK Key Config Panel */}
       {showKeyConfig && (
-        <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+        <div className="animate-panel-in space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-xs font-medium text-zinc-700">
               ผู้ให้บริการ AI
@@ -339,7 +339,7 @@ export function AiMealAnalyzerCard({
         </div>
 
         {imagePreview && (
-          <div className="flex items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5">
+          <div className="animate-panel-in flex items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5">
             <img
               src={imagePreview}
               alt="รูปอาหารที่ต้องการวิเคราะห์"
@@ -361,14 +361,14 @@ export function AiMealAnalyzerCard({
       </form>
 
       {error && (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <p key={error} className="animate-notice-in rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
           {error}
         </p>
       )}
 
       {/* Editable AI Result */}
       {result && (
-        <div className="space-y-4 rounded-xl border border-teal-200 bg-teal-50/30 p-4">
+        <div className="animate-panel-in space-y-4 rounded-xl border border-teal-200 bg-teal-50/30 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="text-xs font-medium text-zinc-500">
