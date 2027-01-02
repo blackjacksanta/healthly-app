@@ -14,7 +14,7 @@
 
 @layer components {
   .card-surface {
-    @apply rounded-3xl border border-[#E3D9C9] bg-white shadow-[0_2px_12px_rgba(47,54,43,0.04)];
+    @apply rounded-3xl border border-[#E3D9C9] bg-white/90 shadow-[0_2px_12px_rgba(47,54,43,0.04)] backdrop-blur-[2px];
   }
 
   .card-soft {

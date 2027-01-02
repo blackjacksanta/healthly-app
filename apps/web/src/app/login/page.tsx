@@ -59,12 +59,17 @@ export default function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-          <Mascot
-            pose="hero"
-            className="mx-auto mb-4 h-36 w-36 rounded-3xl border border-[#E3D9C9] bg-[#FAF6EF] p-1 shadow-md shadow-[#5B6E52]/10"
+          <img
+            src="/mascot/dumpling-hero.png"
+            alt="PuenKhumKal mascot"
+            className="mx-auto mb-3 h-32 w-auto select-none object-contain mix-blend-multiply"
           />
           <div className="inline-flex items-center gap-2">
-            <AppLogo className="h-7 w-7 rounded-lg shadow-sm shadow-[#5B6E52]/20" />
+            <img
+              src="/mascot/dumpling-icon.png"
+              alt="PuenKhumKal"
+              className="h-7 w-7 rounded-lg border border-black/5 object-cover shadow-sm shadow-[#5B6E52]/20"
+            />
             <h1 className="text-2xl font-bold tracking-tight text-[#2F362B]">
               PuenKhumKal
             </h1>

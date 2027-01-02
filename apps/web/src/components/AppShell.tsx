@@ -23,6 +23,16 @@ const NAV_ITEMS = [
   { href: '/settings', label: 'ตั้งค่า', short: 'ตั้งค่า', Icon: IconSettings },
 ];
 
+function getMascotForPath(pathname: string): string {
+  if (pathname.startsWith('/nutrition')) return '/mascot/dumpling-eat.png';
+  if (pathname.startsWith('/workouts')) return '/mascot/dumpling-stretch.png';
+  if (pathname.startsWith('/progress')) return '/mascot/dumpling-meditate.png';
+  if (pathname.startsWith('/settings') || pathname.startsWith('/modes')) {
+    return '/mascot/dumpling-run.png';
+  }
+  return '/mascot/dumpling-hero.png';
+}
+
 function getInitials(user: UserSummary): string {
   if (user.is_anonymous) return 'G';
   const source = user.name || user.email || 'U';
@@ -46,16 +56,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [pathname, isLoginPage]);
 
   if (isLoginPage) {
-    return <main className="min-h-screen bg-[#FAF6EF]">{children}</main>;
+    return (
+      <main className="relative min-h-screen overflow-hidden bg-[#FAF6EF]">
+        <img
+          src="/mascot/dumpling-hero.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none fixed -bottom-4 -right-4 z-0 w-72 select-none opacity-[0.13] mix-blend-multiply sm:w-96"
+        />
+        <div className="relative z-10">{children}</div>
+      </main>
+    );
   }
 
+  const watermarkSrc = getMascotForPath(pathname);
+
   return (
-    <div className="min-h-screen bg-[#FAF6EF] pb-28 text-[#2F362B] md:pb-12">
+    <div className="relative min-h-screen overflow-x-hidden bg-[#FAF6EF] pb-28 text-[#2F362B] md:pb-12">
+      {/* Subtle Dumpling Mascot Watermark Background (switches pose per page) */}
+      <img
+        src={watermarkSrc}
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none fixed -bottom-4 -right-4 z-0 w-60 select-none opacity-[0.13] mix-blend-multiply transition-opacity duration-300 sm:w-80 md:bottom-4 md:right-4"
+      />
+      <img
+        src="/mascot/dumpling-run.png"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none fixed -left-10 top-24 z-0 hidden w-48 select-none opacity-[0.06] mix-blend-multiply lg:block"
+      />
+
       {/* Clean App-Style Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[#E3D9C9]/80 bg-[#FAF6EF]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <AppLogo className="h-9 w-9 shrink-0 shadow-sm shadow-[#5B6E52]/20 rounded-[10px]" />
+            <img
+              src="/mascot/dumpling-icon.png"
+              alt="PuenKhumKal mascot"
+              className="h-9 w-9 shrink-0 rounded-xl border border-black/5 object-cover shadow-sm shadow-[#5B6E52]/20"
+            />
             <div className="leading-none">
               <span className="block text-[15px] font-bold tracking-tight text-[#2F362B]">
                 PuenKhumKal
@@ -118,7 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className="relative z-10 mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
 
       {/* Mobile Floating Pill Bottom Navigation (with iOS Home Indicator safe area) */}
       <nav
