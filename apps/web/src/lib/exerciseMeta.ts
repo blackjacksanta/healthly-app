@@ -150,6 +150,48 @@ export function estimateWorkoutCalories(
   );
 }
 
+export interface SmartwatchActivityPreset {
+  id: string;
+  label: string;
+  defaultDurationMin: number;
+  met: number;
+}
+
+export const SMARTWATCH_ACTIVITIES: SmartwatchActivityPreset[] = [
+  { id: 'outdoor_walk', label: 'เดินกลางแจ้ง (Outdoor Walk)', defaultDurationMin: 30, met: 3.5 },
+  { id: 'indoor_walk', label: 'เดินในร่ม / ลู่วิ่ง (Indoor Walk)', defaultDurationMin: 30, met: 3.3 },
+  { id: 'outdoor_run', label: 'วิ่งกลางแจ้ง (Outdoor Run)', defaultDurationMin: 30, met: 8.5 },
+  { id: 'indoor_run', label: 'วิ่งลู่วิ่ง (Indoor Run)', defaultDurationMin: 30, met: 8.0 },
+  { id: 'outdoor_cycling', label: 'ปั่นจักรยานกลางแจ้ง (Outdoor Cycling)', defaultDurationMin: 40, met: 7.5 },
+  { id: 'indoor_cycling', label: 'ปั่นจักรยานในร่ม (Indoor Cycling)', defaultDurationMin: 30, met: 7.0 },
+  { id: 'swimming', label: 'ว่ายน้ำ (Swimming)', defaultDurationMin: 30, met: 7.0 },
+  { id: 'strength', label: 'เวทเทรนนิ่ง (Strength Training)', defaultDurationMin: 45, met: 5.0 },
+  { id: 'hiit', label: 'HIIT', defaultDurationMin: 20, met: 9.0 },
+  { id: 'yoga', label: 'โยคะ / พิลาทิส (Yoga / Pilates)', defaultDurationMin: 30, met: 3.0 },
+  { id: 'elliptical', label: 'เดินเครื่อง Elliptical', defaultDurationMin: 30, met: 5.5 },
+  { id: 'rowing', label: 'พายเรือ (Rowing)', defaultDurationMin: 25, met: 7.0 },
+  { id: 'stair_stepper', label: 'ขึ้นบันได / Stair Stepper', defaultDurationMin: 20, met: 8.0 },
+  { id: 'hiking', label: 'เดินป่า (Hiking)', defaultDurationMin: 60, met: 6.0 },
+  { id: 'badminton', label: 'แบดมินตัน (Badminton)', defaultDurationMin: 45, met: 5.5 },
+  { id: 'football', label: 'ฟุตบอล (Football / Soccer)', defaultDurationMin: 60, met: 7.5 },
+  { id: 'basketball', label: 'บาสเกตบอล (Basketball)', defaultDurationMin: 45, met: 6.5 },
+  { id: 'dance', label: 'เต้น / แอโรบิก (Dance / Aerobics)', defaultDurationMin: 30, met: 5.5 },
+  { id: 'boxing', label: 'ชกมวย / มวยไทย (Boxing / Muay Thai)', defaultDurationMin: 30, met: 8.5 },
+  { id: 'jump_rope', label: 'กระโดดเชือก (Jump Rope)', defaultDurationMin: 15, met: 9.5 },
+  { id: 'stretching', label: 'ยืดเหยียด / คูลดาวน์ (Cooldown / Stretching)', defaultDurationMin: 15, met: 2.3 },
+  { id: 'housework', label: 'งานบ้าน / เดินทั่วไป (Housework / Errands)', defaultDurationMin: 30, met: 3.0 },
+];
+
+export function estimateSmartwatchCalories(
+  met: number,
+  durationMin: number,
+  bodyWeightKg: number | null,
+): number {
+  const bw = bodyWeightKg && bodyWeightKg > 30 ? bodyWeightKg : 65;
+  const mins = Math.max(1, durationMin);
+  return Math.max(5, Math.round(met * bw * (mins / 60)));
+}
+
 export const MUSCLE_LABELS_TH: Record<MuscleGroup, string> = {
   chest: 'หน้าอก',
   back: 'หลัง',

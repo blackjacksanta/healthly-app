@@ -212,6 +212,24 @@ export interface UpsertDailyLogRequest {
   workout_completed?: boolean;
 }
 
+export interface DailyExtraActivity {
+  id: string;
+  user_id: string;
+  activity_date: string; // YYYY-MM-DD
+  activity_name: string;
+  duration_min: number | null;
+  calories_burned: number;
+  source: 'manual' | 'smartwatch';
+  created_at?: string;
+}
+
+export interface CreateDailyExtraActivityRequest {
+  activity_name: string;
+  duration_min?: number | null;
+  calories_burned: number;
+  source?: 'manual' | 'smartwatch';
+}
+
 export interface WeeklyReviewResult {
   goal_type: GoalType;
   previous_avg_weight_kg: number | null;

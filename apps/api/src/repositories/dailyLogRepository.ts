@@ -1,4 +1,9 @@
-import type { DailyLog, UpsertDailyLogRequest } from '@healthy/shared-types';
+import type {
+  CreateDailyExtraActivityRequest,
+  DailyExtraActivity,
+  DailyLog,
+  UpsertDailyLogRequest,
+} from '@healthy/shared-types';
 import { query } from '../lib/db.js';
 
 interface DailyLogRow {
@@ -104,4 +109,82 @@ export async function upsertDailyLog(
   const row = res.rows[0];
   if (!row) throw new Error('Failed to upsert daily log');
   return mapLog(row);
+}
+
+interface DailyExtraActivityRow {
+  id: string;
+  user_id: string;
+  activity_date: string | Date;
+  activity_name: string;
+  duration_min: number | null;
+  calories_burned: number;
+  source: 'manual' | 'smartwatch';
+  created_at: string | Date;
+}
+
+function mapExtraActivity(row: DailyExtraActivityRow): DailyExtraActivity {
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    activity_date:
+      row.activity_date instanceof Date
+        ? row.activity_date.toISOString().slice(0, 10)
+        : String(row.activity_date).slice(0, 10),
+    activity_name: row.activity_name,
+    duration_min: row.duration_min,
+    calories_burned: row.calories_burned,
+    source: row.source,
+    created_at:
+      row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+  };
+}
+
+export async function listExtraActivitiesByDate(
+  userId: string,
+  activityDate: string,
+): Promise<DailyExtraActivity[]> {
+  const res = await query<DailyExtraActivityRow>(
+    `SELECT id, user_id, activity_date, activity_name, duration_min, calories_burned, source, created_at
+     FROM daily_extra_activities
+     WHERE user_id = $1 AND activity_date = $2::date
+     ORDER BY created_at DESC`,
+    [userId, activityDate],
+  );
+  return res.rows.map(mapExtraActivity);
+}
+
+export async function createExtraActivity(
+  userId: string,
+  activityDate: string,
+  input: CreateDailyExtraActivityRequest,
+): Promise<DailyExtraActivity> {
+  const res = await query<DailyExtraActivityRow>(
+    `INSERT INTO daily_extra_activities (
+       user_id, activity_date, activity_name, duration_min, calories_burned, source
+     ) VALUES ($1, $2::date, $3, $4, $5, $6)
+     RETURNING id, user_id, activity_date, activity_name, duration_min, calories_burned, source, created_at`,
+    [
+      userId,
+      activityDate,
+      input.activity_name.trim(),
+      input.duration_min ?? null,
+      input.calories_burned,
+      input.source ?? 'manual',
+    ],
+  );
+  const row = res.rows[0];
+  if (!row) throw new Error('Failed to create extra activity');
+  return mapExtraActivity(row);
+}
+
+export async function deleteExtraActivity(
+  userId: string,
+  activityId: string,
+): Promise<boolean> {
+  const res = await query(
+    `DELETE FROM daily_extra_activities
+     WHERE id = $1 AND user_id = $2`,
+    [activityId, userId],
+  );
+  return (res.rowCount ?? 0) > 0;
 }

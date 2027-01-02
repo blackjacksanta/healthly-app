@@ -234,7 +234,11 @@ export default function DashboardPage() {
           dashboard.profile?.current_weight_kg ?? null,
         )
       : 0;
-  const activeBurn = dashboard.today.log?.workout_completed ? plannedBurn : 0;
+  const extraBurn = (dashboard.today.extra_activities ?? []).reduce(
+    (sum, a) => sum + a.calories_burned,
+    0,
+  );
+  const activeBurn = (dashboard.today.log?.workout_completed ? plannedBurn : 0) + extraBurn;
   const netKcal = Math.max(0, consumed - activeBurn);
   const diffVsTarget = consumed - targetKcal; // negative = under target, positive = over target
   const diffVsTdee = tdee !== null ? netKcal - tdee : null; // negative = deficit, positive = surplus
@@ -363,10 +367,12 @@ export default function DashboardPage() {
             </div>
             <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-3.5 py-2.5">
               <p className="text-[10px] font-medium text-[#5C6B64]">
-                {dashboard.today.log?.workout_completed ? 'เผาผลาญ (ทำแล้ว)' : 'เผาผลาญ (ตามแผน)'}
+                {dashboard.today.log?.workout_completed || extraBurn > 0
+                  ? 'เผาผลาญ (รวมเพิ่มเติม)'
+                  : 'เผาผลาญ (ตามแผน)'}
               </p>
               <p className="mt-0.5 text-sm font-bold tabular-nums text-[#18221E]">
-                {dashboard.today.log?.workout_completed ? `-${activeBurn}` : `~${plannedBurn}`} kcal
+                {activeBurn > 0 ? `-${activeBurn}` : `~${plannedBurn}`} kcal
               </p>
             </div>
             <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-3.5 py-2.5">

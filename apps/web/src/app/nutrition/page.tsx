@@ -132,6 +132,16 @@ export default function NutritionPage() {
   // Rebalance calculator
   const [completedOrders, setCompletedOrders] = useState<number[]>([]);
   const [rebalance, setRebalance] = useState<MealRebalanceResult | null>(null);
+
+  // Manual custom food entry
+  const [customFoodName, setCustomFoodName] = useState('');
+  const [customFoodKcal, setCustomFoodKcal] = useState('');
+  const [customFoodP, setCustomFoodP] = useState('');
+  const [customFoodC, setCustomFoodC] = useState('');
+  const [customFoodF, setCustomFoodF] = useState('');
+  const [customMealOrder, setCustomMealOrder] = useState<number>(1);
+  const [savingCustomFood, setSavingCustomFood] = useState(false);
+
   const { isRemoving: isMealRemoving, triggerRemove: triggerMealRemove, cancelRemove: cancelMealRemove } =
     useAnimatedRemoval(260);
 
@@ -464,7 +474,77 @@ export default function NutritionPage() {
 
   function jumpToExplorerForMeal(order: number) {
     setTargetMealOrder(order);
+    setCustomMealOrder(order);
     explorerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function parseCustomFoodInput() {
+    const name = customFoodName.trim();
+    const kcal = Math.max(0, Math.round(Number(customFoodKcal) || 0));
+    const p = Math.max(0, Math.round(Number(customFoodP) || 0));
+    const c = Math.max(0, Math.round(Number(customFoodC) || 0));
+    const f = Math.max(0, Math.round(Number(customFoodF) || 0));
+    if (!name) {
+      setError('กรุณากรอกชื่อรายการอาหาร');
+      return null;
+    }
+    if (customFoodKcal === '' || Number.isNaN(Number(customFoodKcal)) || Number(customFoodKcal) < 0) {
+      setError('กรุณากรอกจำนวน kcal ที่ถูกต้อง');
+      return null;
+    }
+    return { name, kcal, p, c, f };
+  }
+
+  function resetCustomFoodForm() {
+    setCustomFoodName('');
+    setCustomFoodKcal('');
+    setCustomFoodP('');
+    setCustomFoodC('');
+    setCustomFoodF('');
+  }
+
+  async function handleAddCustomFoodToMeal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeMode) return;
+    const item = parseCustomFoodInput();
+    if (!item) return;
+    setSavingCustomFood(true);
+    setError(null);
+    try {
+      const res = await webApi.addMealItem(activeMode.id, {
+        meal_order: customMealOrder,
+        meal_name: item.name,
+        target_kcal: item.kcal,
+        protein_g: item.p,
+        carbs_g: item.c,
+        fat_g: item.f,
+      });
+      setMeals((prev) => [...prev, res.meal]);
+      setNotice(`เพิ่ม "${item.name}" (${item.kcal} kcal) เข้ามื้อที่ ${customMealOrder} เรียบร้อยแล้ว`);
+      resetCustomFoodForm();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'เพิ่มรายการอาหารไม่สำเร็จ');
+    } finally {
+      setSavingCustomFood(false);
+    }
+  }
+
+  async function handleLogCustomFoodToday() {
+    const item = parseCustomFoodInput();
+    if (!item) return;
+    setSavingCustomFood(true);
+    try {
+      await addIntakeToTodayLog({
+        label: item.name,
+        kcal: item.kcal,
+        p: item.p,
+        c: item.c,
+        f: item.f,
+      });
+      resetCustomFoodForm();
+    } finally {
+      setSavingCustomFood(false);
+    }
   }
 
   if (loading) {
@@ -749,7 +829,118 @@ export default function NutritionPage() {
         </div>
       </section>
 
-      {/* 3. AI Meal Analyzer (BYOK — Gemini / OpenAI) */}
+      {/* 3. Custom Food Manual Entry */}
+      <section className="card-surface p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-zinc-950">
+              กรอกรายการอาหารเอง (Manual Entry)
+            </h2>
+            <p className="text-xs text-zinc-500">
+              เพิ่มเมนูที่ทานจริงพร้อมระบุ kcal เองได้ทันที (โปรตีน/คาร์บ/ไขมัน เว้นว่างได้)
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleAddCustomFoodToMeal} className="mt-4 space-y-3">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+            <label className="text-[11px] font-medium text-zinc-700 sm:col-span-2">
+              ชื่อรายการอาหาร *
+              <input
+                type="text"
+                required
+                value={customFoodName}
+                onChange={(e) => setCustomFoodName(e.target.value)}
+                placeholder="เช่น ข้าวมันไก่ต้มไม่หนัง, ชานมหวานน้อย"
+                className="input-field mt-1 py-2 text-xs"
+              />
+            </label>
+            <label className="text-[11px] font-medium text-zinc-700">
+              พลังงาน (kcal) *
+              <input
+                type="number"
+                required
+                min={0}
+                max={5000}
+                value={customFoodKcal}
+                onChange={(e) => setCustomFoodKcal(e.target.value)}
+                placeholder="เช่น 450"
+                className="input-field mt-1 py-2 text-xs"
+              />
+            </label>
+            <label className="text-[11px] font-medium text-zinc-700">
+              โปรตีน (g)
+              <input
+                type="number"
+                min={0}
+                max={400}
+                value={customFoodP}
+                onChange={(e) => setCustomFoodP(e.target.value)}
+                placeholder="0"
+                className="input-field mt-1 py-2 text-xs"
+              />
+            </label>
+            <label className="text-[11px] font-medium text-zinc-700">
+              คาร์บ (g)
+              <input
+                type="number"
+                min={0}
+                max={600}
+                value={customFoodC}
+                onChange={(e) => setCustomFoodC(e.target.value)}
+                placeholder="0"
+                className="input-field mt-1 py-2 text-xs"
+              />
+            </label>
+            <label className="text-[11px] font-medium text-zinc-700">
+              ไขมัน (g)
+              <input
+                type="number"
+                min={0}
+                max={300}
+                value={customFoodF}
+                onChange={(e) => setCustomFoodF(e.target.value)}
+                placeholder="0"
+                className="input-field mt-1 py-2 text-xs"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="เลือกมื้ออาหาร"
+              value={customMealOrder}
+              onChange={(e) => setCustomMealOrder(Number(e.target.value))}
+              className="input-field w-auto py-2 text-xs"
+            >
+              {mealGroups.map((g) => (
+                <option key={g.meal_order} value={g.meal_order}>
+                  เข้ามื้อที่ {g.meal_order}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="submit"
+              disabled={savingCustomFood}
+              className="btn-primary py-2 text-xs"
+            >
+              {savingCustomFood ? 'กำลังเพิ่ม...' : `+ เพิ่มเข้ามื้อที่ ${customMealOrder}`}
+            </button>
+
+            <button
+              type="button"
+              disabled={savingCustomFood || logging}
+              onClick={handleLogCustomFoodToday}
+              className="btn-secondary py-2 text-xs"
+            >
+              บันทึกกินวันนี้ทันที
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* 4. AI Meal Analyzer (BYOK — Gemini / OpenAI) */}
       <AiMealAnalyzerCard
         mealOrders={mealGroups.map((g) => g.meal_order)}
         defaultMealOrder={targetMealOrder}

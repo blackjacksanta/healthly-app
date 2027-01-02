@@ -1,7 +1,9 @@
 import type {
   AuthTokenResponse,
   ConsentType,
+  CreateDailyExtraActivityRequest,
   CreatePlanModeRequest,
+  DailyExtraActivity,
   DailyLog,
   EquipmentLevel,
   GoalType,
@@ -63,6 +65,7 @@ export interface DashboardResponse {
     log: DailyLog | null;
     meals: MealTemplate[];
     workout: WorkoutTemplate | null;
+    extra_activities?: DailyExtraActivity[];
   };
   recent_logs: DailyLog[];
   weekly_review: WeeklyReviewResult | null;
@@ -540,6 +543,15 @@ export const webApi = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+  listExtraActivities: (date: string) =>
+    apiFetch<{ activities: DailyExtraActivity[] }>(`/api/logs/${date}/activities`),
+  addExtraActivity: (date: string, payload: CreateDailyExtraActivityRequest) =>
+    apiFetch<{ activity: DailyExtraActivity }>(`/api/logs/${date}/activities`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteExtraActivity: (activityId: string) =>
+    apiFetch<void>(`/api/activities/${activityId}`, { method: 'DELETE' }),
   rebalanceMeals: (payload: {
     mode_id?: string;
     consumed: { calories: number; protein_g: number; carbs_g: number; fat_g: number };

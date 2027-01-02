@@ -2,7 +2,13 @@ import { calculateHealthMetrics, calculateWeeklyAdaptiveReview } from '@healthy/
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../lib/auth.js';
-import { listDailyLogs, upsertDailyLog } from '../repositories/dailyLogRepository.js';
+import {
+  createExtraActivity,
+  deleteExtraActivity,
+  listDailyLogs,
+  listExtraActivitiesByDate,
+  upsertDailyLog,
+} from '../repositories/dailyLogRepository.js';
 import { findPlanModeById, listPlanModesByUser } from '../repositories/planModeRepository.js';
 import { getBaseProfile } from '../repositories/profileRepository.js';
 import { listMealTemplates, listWorkoutTemplates } from '../repositories/templateRepository.js';
@@ -23,6 +29,13 @@ const upsertLogSchema = z.object({
   actual_carbs_g: z.number().int().min(0).max(2000).nullable().optional(),
   actual_fat_g: z.number().int().min(0).max(1000).nullable().optional(),
   workout_completed: z.boolean().optional(),
+});
+
+const createExtraActivitySchema = z.object({
+  activity_name: z.string().trim().min(1).max(120),
+  duration_min: z.number().int().min(1).max(1440).nullable().optional(),
+  calories_burned: z.number().int().min(0).max(10000),
+  source: z.enum(['manual', 'smartwatch']).optional(),
 });
 
 function formatDateUtc(date: Date): string {
@@ -64,11 +77,13 @@ export async function logRoutes(app: FastifyInstance): Promise<void> {
     const prevWeekStart = new Date(prevWeekEnd);
     prevWeekStart.setUTCDate(prevWeekEnd.getUTCDate() - 6);
 
-    const [currentWeekLogs, previousWeekLogs, meals, workouts] = await Promise.all([
-      listDailyLogs(userId, formatDateUtc(currentWeekStart), formatDateUtc(today)),
+    const todayIso = formatDateUtc(today);
+    const [currentWeekLogs, previousWeekLogs, meals, workouts, extraActivities] = await Promise.all([
+      listDailyLogs(userId, formatDateUtc(currentWeekStart), todayIso),
       listDailyLogs(userId, formatDateUtc(prevWeekStart), formatDateUtc(prevWeekEnd)),
       activeMode ? listMealTemplates(userId, activeMode.id) : Promise.resolve([]),
       activeMode ? listWorkoutTemplates(userId, activeMode.id) : Promise.resolve([]),
+      listExtraActivitiesByDate(userId, todayIso),
     ]);
 
     const metrics =
@@ -107,11 +122,12 @@ export async function logRoutes(app: FastifyInstance): Promise<void> {
       active_mode: activeMode,
       pinned_modes: pinnedModes,
       today: {
-        date: formatDateUtc(today),
+        date: todayIso,
         day_of_week: isoDay,
         log: todayLog,
         meals,
         workout: todayWorkout,
+        extra_activities: extraActivities,
       },
       recent_logs: currentWeekLogs,
       weekly_review: weeklyReview,
@@ -150,6 +166,64 @@ export async function logRoutes(app: FastifyInstance): Promise<void> {
     const log = await upsertDailyLog(request.authUser!.id, request.params.date, parsed.data);
     return reply.send({ log });
   });
+
+  app.get<{ Params: { date: string } }>('/api/logs/:date/activities', async (request, reply) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(request.params.date)) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'date parameter must be YYYY-MM-DD.',
+        statusCode: 400,
+      });
+    }
+    const activities = await listExtraActivitiesByDate(request.authUser!.id, request.params.date);
+    return reply.send({ activities });
+  });
+
+  app.post<{ Params: { date: string } }>('/api/logs/:date/activities', async (request, reply) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(request.params.date)) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'date parameter must be YYYY-MM-DD.',
+        statusCode: 400,
+      });
+    }
+    const parsed = createExtraActivitySchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Bad Request',
+        message: 'Invalid extra activity payload.',
+        statusCode: 400,
+      });
+    }
+    const activity = await createExtraActivity(
+      request.authUser!.id,
+      request.params.date,
+      parsed.data,
+    );
+    return reply.status(201).send({ activity });
+  });
+
+  app.delete<{ Params: { activityId: string } }>(
+    '/api/activities/:activityId',
+    async (request, reply) => {
+      if (!z.string().uuid().safeParse(request.params.activityId).success) {
+        return reply.status(400).send({
+          error: 'Bad Request',
+          message: 'Invalid activityId format.',
+          statusCode: 400,
+        });
+      }
+      const deleted = await deleteExtraActivity(request.authUser!.id, request.params.activityId);
+      if (!deleted) {
+        return reply.status(404).send({
+          error: 'Not Found',
+          message: 'Activity not found.',
+          statusCode: 404,
+        });
+      }
+      return reply.status(204).send();
+    },
+  );
 
   app.get('/api/logs/weekly-review', async (request, reply) => {
     const userId = request.authUser!.id;

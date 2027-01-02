@@ -1,6 +1,12 @@
 'use client';
 
-import type { EquipmentLevel, PlanMode, WorkoutExercise, WorkoutTemplate } from '@healthy/shared-types';
+import type {
+  DailyExtraActivity,
+  EquipmentLevel,
+  PlanMode,
+  WorkoutExercise,
+  WorkoutTemplate,
+} from '@healthy/shared-types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatedListItem, useAnimatedRemoval } from '@/components/AnimatedPresence';
@@ -10,7 +16,9 @@ import { MuscleDiagram } from '@/components/MuscleDiagram';
 import { webApi } from '@/lib/api';
 import {
   MUSCLE_LABELS_TH,
+  SMARTWATCH_ACTIVITIES,
   estimateExerciseCalories,
+  estimateSmartwatchCalories,
   estimateWorkoutCalories,
   getExerciseInsight,
 } from '@/lib/exerciseMeta';
@@ -45,6 +53,19 @@ export default function WorkoutsPage() {
   const [addingForTemplate, setAddingForTemplate] = useState<string | null>(null);
   const [editingEx, setEditingEx] = useState<WorkoutExercise | null>(null);
   const [detailEx, setDetailEx] = useState<WorkoutExercise | null>(null);
+
+  // Extra daily activities (Smartwatch / manual kcal)
+  const [todayExtraActivities, setTodayExtraActivities] = useState<DailyExtraActivity[]>([]);
+  const [selectedActivityDate, setSelectedActivityDate] = useState<string>('');
+  const [displayedExtraActivities, setDisplayedExtraActivities] = useState<DailyExtraActivity[]>([]);
+  const [activityPresetId, setActivityPresetId] = useState<string>('outdoor_walk');
+  const [customActivityName, setCustomActivityName] = useState<string>('');
+  const [activityDurationMin, setActivityDurationMin] = useState<string>('30');
+  const [activityKcal, setActivityKcal] = useState<string>('');
+  const [activityKcalManual, setActivityKcalManual] = useState<boolean>(false);
+  const [savingActivity, setSavingActivity] = useState<boolean>(false);
+  const [loadingActivities, setLoadingActivities] = useState<boolean>(false);
+
   const { isRemoving: isExRemoving, triggerRemove: triggerExRemove, cancelRemove: cancelExRemove } =
     useAnimatedRemoval(260);
 
@@ -60,6 +81,29 @@ export default function WorkoutsPage() {
       setTodayCalories(dash.today.log?.actual_calories ?? 0);
       setTdee(dash.metrics?.tdee ?? null);
       setWorkoutCompleted(Boolean(dash.today.log?.workout_completed));
+      const initialActivities = dash.today.extra_activities ?? [];
+      setTodayExtraActivities(initialActivities);
+      setSelectedActivityDate((prev) => {
+        if (!prev || prev === dash.today.date) {
+          setDisplayedExtraActivities(initialActivities);
+          return dash.today.date;
+        }
+        return prev;
+      });
+      const defaultPreset = SMARTWATCH_ACTIVITIES[0];
+      if (defaultPreset) {
+        setActivityKcal((prev) =>
+          prev === ''
+            ? String(
+                estimateSmartwatchCalories(
+                  defaultPreset.met,
+                  defaultPreset.defaultDurationMin,
+                  dash.profile?.current_weight_kg ?? null,
+                ),
+              )
+            : prev,
+        );
+      }
       if (dash.active_mode) {
         setSelectedEquipment((prev) =>
           prev.length > 0 ? prev : [dash.active_mode!.equipment_level],
@@ -107,6 +151,113 @@ export default function WorkoutsPage() {
       setError(err instanceof Error ? err.message : 'สร้างโปรแกรมฝึกไม่สำเร็จ');
     } finally {
       setGenerating(false);
+    }
+  }
+
+  async function handleActivityDateChange(nextDate: string) {
+    setSelectedActivityDate(nextDate);
+    if (!nextDate) return;
+    if (nextDate === todayDate) {
+      setDisplayedExtraActivities(todayExtraActivities);
+      return;
+    }
+    setLoadingActivities(true);
+    try {
+      const res = await webApi.listExtraActivities(nextDate);
+      setDisplayedExtraActivities(res.activities);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ไม่สามารถโหลดกิจกรรมของวันที่เลือกได้');
+    } finally {
+      setLoadingActivities(false);
+    }
+  }
+
+  function handlePresetChange(nextId: string) {
+    setActivityPresetId(nextId);
+    setActivityKcalManual(false);
+    if (nextId === 'custom') {
+      setCustomActivityName('');
+      setActivityKcal('');
+      return;
+    }
+    const preset = SMARTWATCH_ACTIVITIES.find((item) => item.id === nextId);
+    if (preset) {
+      setActivityDurationMin(String(preset.defaultDurationMin));
+      setActivityKcal(
+        String(estimateSmartwatchCalories(preset.met, preset.defaultDurationMin, bodyWeightKg)),
+      );
+    }
+  }
+
+  function handleDurationChange(val: string) {
+    setActivityDurationMin(val);
+    if (activityPresetId !== 'custom' && !activityKcalManual) {
+      const preset = SMARTWATCH_ACTIVITIES.find((item) => item.id === activityPresetId);
+      const mins = Number(val);
+      if (preset && Number.isFinite(mins) && mins > 0) {
+        setActivityKcal(String(estimateSmartwatchCalories(preset.met, mins, bodyWeightKg)));
+      }
+    }
+  }
+
+  async function handleAddExtraActivity(e: React.FormEvent) {
+    e.preventDefault();
+    const targetDate = selectedActivityDate || todayDate;
+    if (!targetDate) return;
+
+    const preset =
+      activityPresetId !== 'custom'
+        ? SMARTWATCH_ACTIVITIES.find((item) => item.id === activityPresetId)
+        : undefined;
+    const activityName = preset ? preset.label : customActivityName.trim();
+    const kcalVal = Math.round(Number(activityKcal));
+    const durationVal = activityDurationMin.trim() === '' ? null : Math.round(Number(activityDurationMin));
+
+    if (!activityName) {
+      setError('กรุณากรอกชื่อกิจกรรมการออกกำลังกาย');
+      return;
+    }
+    if (activityKcal.trim() === '' || Number.isNaN(kcalVal) || kcalVal < 0) {
+      setError('กรุณากรอกจำนวน kcal ที่เผาผลาญให้ถูกต้อง');
+      return;
+    }
+
+    setSavingActivity(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await webApi.addExtraActivity(targetDate, {
+        activity_name: activityName,
+        duration_min: durationVal && durationVal > 0 ? durationVal : null,
+        calories_burned: kcalVal,
+        source: preset ? 'smartwatch' : 'manual',
+      });
+      setDisplayedExtraActivities((prev) => [res.activity, ...prev]);
+      if (targetDate === todayDate) {
+        setTodayExtraActivities((prev) => [res.activity, ...prev]);
+      }
+      if (activityPresetId === 'custom') {
+        setCustomActivityName('');
+        setActivityKcal('');
+      }
+      setActivityKcalManual(false);
+      setNotice(`บันทึกกิจกรรม "${res.activity.activity_name}" (-${res.activity.calories_burned} kcal) เรียบร้อยแล้ว`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'บันทึกกิจกรรมเพิ่มเติมไม่สำเร็จ');
+    } finally {
+      setSavingActivity(false);
+    }
+  }
+
+  async function handleDeleteExtraActivity(activityId: string) {
+    setError(null);
+    try {
+      await webApi.deleteExtraActivity(activityId);
+      setDisplayedExtraActivities((prev) => prev.filter((a) => a.id !== activityId));
+      setTodayExtraActivities((prev) => prev.filter((a) => a.id !== activityId));
+      setNotice('ลบกิจกรรมเพิ่มเติมแล้ว');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ลบกิจกรรมเพิ่มเติมไม่สำเร็จ');
     }
   }
 
@@ -217,8 +368,15 @@ export default function WorkoutsPage() {
     ? estimateWorkoutCalories(todayWorkout.exercises ?? [], bodyWeightKg)
     : 0;
   const todayActiveBurn = workoutCompleted ? todayPlannedBurn : 0;
-  const netKcal = Math.max(0, todayCalories - todayActiveBurn);
+  const todayExtraBurn = todayExtraActivities.reduce((sum, a) => sum + a.calories_burned, 0);
+  const todayTotalBurn = todayActiveBurn + todayExtraBurn;
+  const displayedExtraBurn = displayedExtraActivities.reduce((sum, a) => sum + a.calories_burned, 0);
+  const netKcal = Math.max(0, todayCalories - todayTotalBurn);
   const diffVsTdee = tdee !== null ? netKcal - tdee : null;
+  const selectedPreset =
+    activityPresetId !== 'custom'
+      ? SMARTWATCH_ACTIVITIES.find((item) => item.id === activityPresetId)
+      : undefined;
 
   return (
     <div className="space-y-6">
@@ -263,16 +421,21 @@ export default function WorkoutsPage() {
           </div>
           <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
             <p className="text-[11px] font-medium text-[#5C6B64]">
-              {workoutCompleted ? 'เผาผลาญวันนี้ (ยืนยันแล้ว)' : 'เผาผลาญวันนี้ (ตามแผน)'}
+              {workoutCompleted || todayExtraBurn > 0 ? 'เผาผลาญวันนี้ (รวมเพิ่มเติม)' : 'เผาผลาญวันนี้ (ตามแผน)'}
             </p>
             <p
               className={`mt-0.5 text-xl font-bold tabular-nums ${
-                workoutCompleted ? 'text-[#2D5A47]' : 'text-[#18221E]'
+                todayTotalBurn > 0 ? 'text-[#2D5A47]' : 'text-[#18221E]'
               }`}
             >
-              {workoutCompleted ? `-${todayActiveBurn.toLocaleString()}` : `~${todayPlannedBurn.toLocaleString()}`}{' '}
+              {todayTotalBurn > 0 ? `-${todayTotalBurn.toLocaleString()}` : `~${todayPlannedBurn.toLocaleString()}`}{' '}
               <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
             </p>
+            {todayExtraBurn > 0 && (
+              <p className="mt-0.5 text-[11px] text-[#5C6B64] tabular-nums">
+                กิจกรรมเพิ่มเติม -{todayExtraBurn.toLocaleString()} kcal
+              </p>
+            )}
           </div>
           <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
             <p className="text-[11px] font-medium text-[#5C6B64]">พลังงานสุทธิ (Net)</p>
@@ -292,12 +455,174 @@ export default function WorkoutsPage() {
           <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
             <p className="text-[11px] font-medium text-[#5C6B64]">เผาผลาญรวมทั้งสัปดาห์</p>
             <p className="mt-0.5 text-xl font-bold tabular-nums text-[#2D5A47]">
-              ~{weeklyBurn.toLocaleString()} <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
+              ~{(weeklyBurn + todayExtraBurn).toLocaleString()} <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
             </p>
             <p className="mt-0.5 text-[11px] text-[#5C6B64]">
               {workouts.length} วัน · {totalExercises} ท่าฝึกทั้งหมด
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* Extra Daily Workout / Smartwatch Activity Logger */}
+      <section className="card-surface space-y-4 p-6">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-zinc-950">
+              บันทึกกิจกรรมออกกำลังกายเพิ่มเติม (Smartwatch / กรอกเอง)
+            </h2>
+            <p className="text-xs text-zinc-500">
+              เลือกกิจกรรมทั่วไปจากนาฬิกาสมาร์ทวอทช์ หรือเลือก &ldquo;กิจกรรมอื่นๆ (กรอกเอง)&rdquo; พร้อมระบุ kcal ได้เอง
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-xs text-zinc-600">
+            <span>วันที่:</span>
+            <input
+              type="date"
+              value={selectedActivityDate}
+              onChange={(e) => void handleActivityDateChange(e.target.value)}
+              className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800"
+            />
+          </label>
+        </div>
+
+        <form onSubmit={handleAddExtraActivity} className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+          <label className="text-[11px] font-medium text-zinc-700 lg:col-span-2">
+            ประเภทกิจกรรม (Smartwatch)
+            <select
+              value={activityPresetId}
+              onChange={(e) => handlePresetChange(e.target.value)}
+              className="input-field mt-1 py-2 text-xs"
+            >
+              {SMARTWATCH_ACTIVITIES.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.label}
+                </option>
+              ))}
+              <option value="custom">กิจกรรมอื่นๆ (กรอกชื่อเอง)</option>
+            </select>
+          </label>
+
+          {activityPresetId === 'custom' && (
+            <label className="text-[11px] font-medium text-zinc-700 lg:col-span-2">
+              ชื่อกิจกรรม *
+              <input
+                type="text"
+                required
+                value={customActivityName}
+                onChange={(e) => setCustomActivityName(e.target.value)}
+                placeholder="เช่น ตีเทนนิส, เดินขึ้นเขา, ฟิตเนสคลาส"
+                className="input-field mt-1 py-2 text-xs"
+              />
+            </label>
+          )}
+
+          <label className="text-[11px] font-medium text-zinc-700">
+            เวลา (นาที)
+            <input
+              type="number"
+              min={1}
+              max={1440}
+              value={activityDurationMin}
+              onChange={(e) => handleDurationChange(e.target.value)}
+              placeholder="30"
+              className="input-field mt-1 py-2 text-xs"
+            />
+          </label>
+
+          <label className="text-[11px] font-medium text-zinc-700">
+            เผาผลาญ (kcal) *
+            <input
+              type="number"
+              required
+              min={0}
+              max={10000}
+              value={activityKcal}
+              onChange={(e) => {
+                setActivityKcal(e.target.value);
+                setActivityKcalManual(true);
+              }}
+              placeholder="เช่น 220"
+              className="input-field mt-1 py-2 text-xs"
+            />
+          </label>
+
+          <div className="flex items-end lg:col-span-2">
+            <button
+              type="submit"
+              disabled={savingActivity}
+              className="btn-primary w-full py-2 text-xs sm:w-auto"
+            >
+              {savingActivity ? 'กำลังบันทึก...' : '+ บันทึกกิจกรรมวันนี้'}
+            </button>
+          </div>
+        </form>
+
+        {selectedPreset && (
+          <p className="text-[11px] text-zinc-500">
+            * ระบบคำนวณค่าเริ่มต้นจาก MET {selectedPreset.met} × น้ำหนักตัว{' '}
+            {bodyWeightKg ? `${bodyWeightKg} kg` : '65 kg'} — สามารถแก้ตัวเลข kcal ตามหน้าจอนาฬิกาได้เลย
+          </p>
+        )}
+
+        {/* Logged extra activities list */}
+        <div className="border-t border-zinc-100 pt-3">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-medium text-zinc-700">
+              กิจกรรมที่บันทึกไว้ ({selectedActivityDate === todayDate ? 'วันนี้' : selectedActivityDate})
+            </span>
+            <span className="tabular-nums font-semibold text-[#2D5A47]">
+              รวมเผาผลาญเพิ่มเติม {displayedExtraBurn.toLocaleString()} kcal
+            </span>
+          </div>
+
+          {loadingActivities ? (
+            <p className="py-3 text-center text-xs text-zinc-400">กำลังโหลดรายการ...</p>
+          ) : displayedExtraActivities.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-zinc-200 py-4 text-center text-xs text-zinc-400">
+              ยังไม่มีกิจกรรมเพิ่มเติมที่บันทึกไว้ในวันนี้
+            </p>
+          ) : (
+            <ul className="divide-y divide-zinc-100">
+              {displayedExtraActivities.map((act) => (
+                <li key={act.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-zinc-900">
+                        {act.activity_name}
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                          act.source === 'smartwatch'
+                            ? 'bg-teal-50 text-teal-800'
+                            : 'bg-zinc-100 text-zinc-600'
+                        }`}
+                      >
+                        {act.source === 'smartwatch' ? 'Smartwatch' : 'กรอกเอง'}
+                      </span>
+                    </div>
+                    {act.duration_min && (
+                      <p className="mt-0.5 text-[11px] text-zinc-500">
+                        ระยะเวลา {act.duration_min} นาที
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="text-xs font-semibold tabular-nums text-[#2D5A47]">
+                      -{act.calories_burned.toLocaleString()} kcal
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteExtraActivity(act.id)}
+                      className="rounded px-2 py-0.5 text-[11px] text-red-600 transition hover:bg-red-50"
+                    >
+                      ลบ
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 
