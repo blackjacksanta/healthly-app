@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { IconCheck, IconPin } from '@/components/Icons';
 import { InfoReferenceButton } from '@/components/InfoReferenceButton';
 import { LazyLoginBanner } from '@/components/LazyLoginBanner';
+import { Mascot } from '@/components/Mascot';
 import { type DashboardResponse, webApi } from '@/lib/api';
 import { estimateExerciseCalories, estimateWorkoutCalories } from '@/lib/exerciseMeta';
 
@@ -36,7 +37,7 @@ function CalorieRing({ consumed, target }: { consumed: number; target: number })
           fill="none"
           stroke="currentColor"
           strokeWidth="12"
-          className="text-[#EEF2EF]"
+          className="text-[#F1EADD]"
         />
         <circle
           cx="70"
@@ -48,17 +49,17 @@ function CalorieRing({ consumed, target }: { consumed: number; target: number })
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          className={`transition-all duration-500 ${isOver ? 'text-[#D9825B]' : 'text-[#2D5A47]'}`}
+          className={`transition-all duration-500 ${isOver ? 'text-[#D48A6A]' : 'text-[#5B6E52]'}`}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[11px] font-medium text-[#5C6B64]">
+        <span className="text-[11px] font-medium text-[#646E5D]">
           {isOver ? 'เกินเป้า' : 'คงเหลือ'}
         </span>
-        <span className="text-2xl font-bold tabular-nums tracking-tight text-[#18221E]">
+        <span className="text-2xl font-bold tabular-nums tracking-tight text-[#2F362B]">
           {isOver ? (consumed - target).toLocaleString() : remaining.toLocaleString()}
         </span>
-        <span className="text-[11px] text-[#7A8A82]">kcal</span>
+        <span className="text-[11px] text-[#858E7E]">kcal</span>
       </div>
     </div>
   );
@@ -258,18 +259,28 @@ export default function DashboardPage() {
 
       {/* Mode Switcher */}
       <section className="card-surface p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-              โหมดแผนการปัจจุบัน
-            </p>
-            <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-zinc-950">
-              {activeMode ? activeMode.name : 'ยังไม่ได้เลือกโหมด'}
-            </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <Mascot
+              pose="hero"
+              framed
+              className="hidden h-16 w-16 rounded-2xl sm:flex"
+            />
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[#646E5D]">
+                โหมดแผนการปัจจุบัน
+              </p>
+              <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-[#2F362B]">
+                {activeMode ? activeMode.name : 'ยังไม่ได้เลือกโหมด'}
+              </h1>
+              <p className="mt-0.5 text-[11px] font-medium text-[#5B6E52]">
+                Move • Eat • Live Well
+              </p>
+            </div>
           </div>
           <Link
             href="/modes"
-            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
+            className="rounded-full border border-[#E3D9C9] bg-[#FAF6EF] px-3.5 py-1.5 text-xs font-medium text-[#2F362B] transition hover:border-[#8EA37E] hover:bg-[#F1EADD]"
           >
             จัดการโหมดทั้งหมด
           </Link>
@@ -292,13 +303,13 @@ export default function DashboardPage() {
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                     isActive
-                      ? 'border-[#2D5A47] bg-[#2D5A47] text-white'
-                      : 'border-[#DFE6E1] bg-[#EEF2EF] text-[#18221E] hover:border-[#6B9B84] hover:text-[#2D5A47]'
+                      ? 'border-[#5B6E52] bg-[#5B6E52] text-white'
+                      : 'border-[#E3D9C9] bg-[#F1EADD] text-[#2F362B] hover:border-[#8EA37E] hover:text-[#5B6E52]'
                   }`}
                 >
                   {mode.is_pinned && <IconPin className="h-3 w-3 opacity-80" />}
                   <span>{mode.name}</span>
-                  <span className={`tabular-nums ${isActive ? 'text-white/80' : 'text-[#5C6B64]'}`}>
+                  <span className={`tabular-nums ${isActive ? 'text-white/80' : 'text-[#646E5D]'}`}>
                     {mode.target_calories} kcal
                   </span>
                 </button>
@@ -340,67 +351,67 @@ export default function DashboardPage() {
                 label="โปรตีน (Protein)"
                 actual={actualP}
                 target={activeMode?.protein_g ?? 0}
-                barClass="bg-[#2D5A47]"
+                barClass="bg-[#5B6E52]"
               />
               <MacroBar
                 label="คาร์โบไฮเดรต (Carbs)"
                 actual={actualC}
                 target={activeMode?.carbs_g ?? 0}
-                barClass="bg-[#6B9B84]"
+                barClass="bg-[#8EA37E]"
               />
               <MacroBar
                 label="ไขมัน (Fat)"
                 actual={actualF}
                 target={activeMode?.fat_g ?? 0}
-                barClass="bg-[#D9825B]"
+                barClass="bg-[#D48A6A]"
               />
             </div>
           </div>
 
           {/* Calorie Diff Summary */}
           <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-3.5 py-2.5">
-              <p className="text-[10px] font-medium text-[#5C6B64]">กินไปแล้ว</p>
-              <p className="mt-0.5 text-sm font-bold tabular-nums text-[#18221E]">
+            <div className="rounded-2xl border border-[#E3D9C9] bg-[#F1EADD]/80 px-3.5 py-2.5">
+              <p className="text-[10px] font-medium text-[#646E5D]">กินไปแล้ว</p>
+              <p className="mt-0.5 text-sm font-bold tabular-nums text-[#2F362B]">
                 {consumed.toLocaleString()} kcal
               </p>
             </div>
-            <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-3.5 py-2.5">
-              <p className="text-[10px] font-medium text-[#5C6B64]">
+            <div className="rounded-2xl border border-[#E3D9C9] bg-[#F1EADD]/80 px-3.5 py-2.5">
+              <p className="text-[10px] font-medium text-[#646E5D]">
                 {dashboard.today.log?.workout_completed || extraBurn > 0
                   ? 'เผาผลาญ (รวมเพิ่มเติม)'
                   : 'เผาผลาญ (ตามแผน)'}
               </p>
-              <p className="mt-0.5 text-sm font-bold tabular-nums text-[#18221E]">
+              <p className="mt-0.5 text-sm font-bold tabular-nums text-[#2F362B]">
                 {activeBurn > 0 ? `-${activeBurn}` : `~${plannedBurn}`} kcal
               </p>
             </div>
-            <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-3.5 py-2.5">
-              <p className="text-[10px] font-medium text-[#5C6B64]">Diff vs เป้าหมาย</p>
+            <div className="rounded-2xl border border-[#E3D9C9] bg-[#F1EADD]/80 px-3.5 py-2.5">
+              <p className="text-[10px] font-medium text-[#646E5D]">Diff vs เป้าหมาย</p>
               <p
                 className={`mt-0.5 text-sm font-bold tabular-nums ${
                   diffVsTarget > 0
-                    ? 'text-[#C26E48]'
+                    ? 'text-[#BC7354]'
                     : diffVsTarget < 0
-                      ? 'text-[#2D5A47]'
-                      : 'text-[#18221E]'
+                      ? 'text-[#5B6E52]'
+                      : 'text-[#2F362B]'
                 }`}
               >
                 {diffVsTarget > 0 ? '+' : ''}
                 {diffVsTarget.toLocaleString()} kcal
               </p>
             </div>
-            <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-3.5 py-2.5">
-              <p className="text-[10px] font-medium text-[#5C6B64]">
+            <div className="rounded-2xl border border-[#E3D9C9] bg-[#F1EADD]/80 px-3.5 py-2.5">
+              <p className="text-[10px] font-medium text-[#646E5D]">
                 {diffVsTdee !== null ? (diffVsTdee <= 0 ? 'ขาดดุล (vs TDEE)' : 'เกินดุล (vs TDEE)') : 'สุทธิ (Net)'}
               </p>
               <p
                 className={`mt-0.5 text-sm font-bold tabular-nums ${
                   diffVsTdee !== null
                     ? diffVsTdee > 0
-                      ? 'text-[#C26E48]'
-                      : 'text-[#2D5A47]'
-                    : 'text-[#18221E]'
+                      ? 'text-[#BC7354]'
+                      : 'text-[#5B6E52]'
+                    : 'text-[#2F362B]'
                 }`}
               >
                 {diffVsTdee !== null

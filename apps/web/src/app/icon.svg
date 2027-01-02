@@ -1,12 +1,23 @@
 <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#356651" />
-      <stop offset="100%" stop-color="#234738" />
-    </linearGradient>
-  </defs>
-  <rect width="120" height="120" rx="28" fill="url(#bg)" />
-  <circle cx="76" cy="36" r="9" fill="#D9825B" />
-  <path d="M28 58 H92 C92 78 78 90 60 90 C42 90 28 78 28 58 Z" fill="#F6F8F6" />
-  <path d="M60 58 C60 40 46 31 35 35 C35 49 46 58 60 58 Z" fill="#B5CCC0" />
+  <rect width="120" height="120" rx="28" fill="#5B6E52" />
+  <!-- Cute sprout leaves -->
+  <path d="M60 36 C51 22 37 22 36 30 C41 37 52 38 60 36 Z" fill="#8EA37E" stroke="#FAF6EF" stroke-width="2.5" stroke-linejoin="round" />
+  <path d="M60 36 C68 20 82 20 84 29 C79 37 68 38 60 36 Z" fill="#8EA37E" stroke="#FAF6EF" stroke-width="2.5" stroke-linejoin="round" />
+  <!-- Bao dumpling head -->
+  <ellipse cx="60" cy="68" rx="34" ry="30" fill="#FBF2E6" stroke="#FAF6EF" stroke-width="3" />
+  <!-- Sage headband -->
+  <path d="M27 60 Q60 44 93 60 L92 70 Q60 54 28 70 Z" fill="#6F8464" />
+  <ellipse cx="60" cy="57" rx="4.5" ry="6" transform="rotate(-18 60 57)" fill="#FAF6EF" />
+  <!-- Eyes & cheeks & smile -->
+  <path d="M43 76 Q48 70 53 76" fill="none" stroke="#4A3F35" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M67 76 Q72 70 77 76" fill="none" stroke="#4A3F35" stroke-width="3.2" stroke-linecap="round" />
+  <ellipse cx="40" cy="83" rx="6" ry="3.8" fill="#F2BEB0" opacity="0.75" />
+  <ellipse cx="80" cy="83" rx="6" ry="3.8" fill="#F2BEB0" opacity="0.75" />
+  <path d="M54 81 Q60 91 66 81 Z" fill="#C96F5E" />
+  <!-- Peeking sage wave -->
+  <path d="M0 95 Q38 80 72 96 Q98 106 120 90 L120 120 L0 120 Z" fill="#5B6E52" />
+  <path d="M74 102 C82 82 100 72 114 70 C112 88 96 102 74 102 Z" fill="#8EA37E" stroke="#FAF6EF" stroke-width="2.5" stroke-linejoin="round" />
+  <!-- Tiny sparkles -->
+  <path d="M98 30 L102 22" stroke="#FAF6EF" stroke-width="3" stroke-linecap="round" />
+  <path d="M104 38 L111 33" stroke="#FAF6EF" stroke-width="3" stroke-linecap="round" />
 </svg>

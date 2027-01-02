@@ -3,6 +3,7 @@
 import type { ActivityLevel, BiologicalSex, UserSummary } from '@healthy/shared-types';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Mascot } from '@/components/Mascot';
 import { exportPayloadToCsv, webApi } from '@/lib/api';
 import { ACTIVITY_OPTIONS } from '@/lib/options';
 
@@ -131,13 +132,20 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950">
-          ตั้งค่าและบัญชีผู้ใช้
-        </h1>
-        <p className="text-sm text-zinc-500">
-          จัดการบัญชีที่เข้าสู่ระบบ ข้อมูลร่างกายพื้นฐาน และสิทธิส่วนบุคคลตาม PDPA
-        </p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-950">
+            ตั้งค่าและบัญชีผู้ใช้
+          </h1>
+          <p className="text-sm text-zinc-500">
+            จัดการบัญชีที่เข้าสู่ระบบ ข้อมูลร่างกายพื้นฐาน และสิทธิส่วนบุคคลตาม PDPA
+          </p>
+        </div>
+        <Mascot
+          pose="meditate"
+          framed
+          className="hidden h-16 w-16 rounded-2xl sm:flex"
+        />
       </div>
 
       {/* Logged-in Account Profile */}
@@ -151,7 +159,7 @@ export default function SettingsPage() {
                 className="h-14 w-14 rounded-full border border-zinc-200 object-cover"
               />
             ) : (
-              <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#2D5A47] text-lg font-semibold text-white">
+              <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#5B6E52] text-lg font-semibold text-white">
                 {(account.is_anonymous ? 'G' : (account.name ?? account.email ?? 'U'))
                   .trim()
                   .slice(0, 1)

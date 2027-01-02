@@ -8,6 +8,7 @@ import { AnimatedListItem, useAnimatedRemoval } from '@/components/AnimatedPrese
 import { FoodPickerModal } from '@/components/FoodPickerModal';
 import { FoodThumbnail } from '@/components/FoodThumbnail';
 import { InfoReferenceButton } from '@/components/InfoReferenceButton';
+import { Mascot } from '@/components/Mascot';
 import { type FoodSearchItem, webApi } from '@/lib/api';
 
 const SOURCE_BADGE: Record<FoodSearchItem['source'], { label: string; cls: string }> = {
@@ -47,7 +48,7 @@ function MiniCalorieRing({ consumed, target }: { consumed: number; target: numbe
   return (
     <div className="relative inline-flex h-28 w-28 shrink-0 items-center justify-center">
       <svg className="h-28 w-28 -rotate-90" viewBox="0 0 104 104">
-        <circle cx="52" cy="52" r={r} fill="none" stroke="currentColor" strokeWidth="10" className="text-[#EEF2EF]" />
+        <circle cx="52" cy="52" r={r} fill="none" stroke="currentColor" strokeWidth="10" className="text-[#F1EADD]" />
         <circle
           cx="52"
           cy="52"
@@ -58,15 +59,15 @@ function MiniCalorieRing({ consumed, target }: { consumed: number; target: numbe
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={offset}
-          className={`transition-all duration-500 ${isOver ? 'text-[#D9825B]' : 'text-[#2D5A47]'}`}
+          className={`transition-all duration-500 ${isOver ? 'text-[#D48A6A]' : 'text-[#5B6E52]'}`}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[10px] font-medium text-[#5C6B64]">{isOver ? 'เกินเป้า' : 'เหลือ'}</span>
-        <span className="text-lg font-bold tabular-nums text-[#18221E]">
+        <span className="text-[10px] font-medium text-[#646E5D]">{isOver ? 'เกินเป้า' : 'เหลือ'}</span>
+        <span className="text-lg font-bold tabular-nums text-[#2F362B]">
           {isOver ? (consumed - target).toLocaleString() : remaining.toLocaleString()}
         </span>
-        <span className="text-[10px] text-[#7A8A82]">kcal</span>
+        <span className="text-[10px] text-[#858E7E]">kcal</span>
       </div>
     </div>
   );
@@ -608,25 +609,32 @@ export default function NutritionPage() {
 
           <div className="flex-1 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                    บันทึกการกินวันนี้ · {activeMode.name}
-                  </p>
-                  <InfoReferenceButton topic="nutrition" label="ดูแหล่งอ้างอิงข้อมูลอาหาร" />
-                </div>
-                <div className="mt-0.5 flex flex-wrap items-baseline gap-2.5">
-                  <h1 className="text-xl font-semibold tabular-nums text-zinc-950">
-                    {actualKcal.toLocaleString()} / {activeMode.target_calories.toLocaleString()} kcal
-                  </h1>
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                      calDiffActual > 0 ? 'bg-red-50 text-red-700' : 'bg-teal-50 text-teal-800'
-                    }`}
-                  >
-                    Cal Diff: {calDiffActual > 0 ? '+' : ''}
-                    {calDiffActual.toLocaleString()} kcal
-                  </span>
+              <div className="flex items-center gap-3">
+                <Mascot
+                  pose="eat"
+                  framed
+                  className="hidden h-14 w-14 rounded-2xl sm:flex"
+                />
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-[#646E5D]">
+                      บันทึกการกินวันนี้ · {activeMode.name}
+                    </p>
+                    <InfoReferenceButton topic="nutrition" label="ดูแหล่งอ้างอิงข้อมูลอาหาร" />
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-baseline gap-2.5">
+                    <h1 className="text-xl font-semibold tabular-nums text-[#2F362B]">
+                      {actualKcal.toLocaleString()} / {activeMode.target_calories.toLocaleString()} kcal
+                    </h1>
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                        calDiffActual > 0 ? 'bg-red-50 text-red-700' : 'bg-[#F1EADD] text-[#5B6E52]'
+                      }`}
+                    >
+                      Cal Diff: {calDiffActual > 0 ? '+' : ''}
+                      {calDiffActual.toLocaleString()} kcal
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -653,9 +661,9 @@ export default function NutritionPage() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <MacroProgress label="โปรตีน (P)" actual={actualP} target={activeMode.protein_g} barClass="bg-[#2D5A47]" />
-              <MacroProgress label="คาร์บ (C)" actual={actualC} target={activeMode.carbs_g} barClass="bg-[#6B9B84]" />
-              <MacroProgress label="ไขมัน (F)" actual={actualF} target={activeMode.fat_g} barClass="bg-[#D9825B]" />
+              <MacroProgress label="โปรตีน (P)" actual={actualP} target={activeMode.protein_g} barClass="bg-[#5B6E52]" />
+              <MacroProgress label="คาร์บ (C)" actual={actualC} target={activeMode.carbs_g} barClass="bg-[#8EA37E]" />
+              <MacroProgress label="ไขมัน (F)" actual={actualF} target={activeMode.fat_g} barClass="bg-[#D48A6A]" />
             </div>
           </div>
         </div>
@@ -681,7 +689,7 @@ export default function NutritionPage() {
                 type="button"
                 disabled={logging}
                 onClick={() => addIntakeToTodayLog(item)}
-                className="rounded-full border border-[#DFE6E1] bg-[#EEF2EF] px-3 py-1.5 text-xs text-[#18221E] transition hover:border-[#6B9B84] hover:bg-[#DFE6E1]/70 disabled:opacity-50"
+                className="rounded-full border border-[#E3D9C9] bg-[#F1EADD] px-3 py-1.5 text-xs text-[#2F362B] transition hover:border-[#8EA37E] hover:bg-[#E3D9C9]/70 disabled:opacity-50"
               >
                 <span className="font-medium">+ {item.label}</span>
                 <span className="ml-1.5 tabular-nums text-zinc-500">{item.kcal}</span>
@@ -984,8 +992,8 @@ export default function NutritionPage() {
                 onClick={() => setSearchSource(val)}
                 className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
                   searchSource === val
-                    ? 'border-[#2D5A47] bg-[#2D5A47] text-white'
-                    : 'border-[#DFE6E1] bg-white text-[#5C6B64] hover:border-[#6B9B84] hover:text-[#2D5A47]'
+                    ? 'border-[#5B6E52] bg-[#5B6E52] text-white'
+                    : 'border-[#E3D9C9] bg-white text-[#646E5D] hover:border-[#8EA37E] hover:text-[#5B6E52]'
                 }`}
               >
                 {label}
@@ -1149,8 +1157,8 @@ export default function NutritionPage() {
                   }}
                   className={`flex flex-col overflow-hidden rounded-3xl border text-left transition ${
                     isSelected
-                      ? 'border-[#2D5A47] bg-[#EEF2EF]/80 ring-1 ring-[#2D5A47]'
-                      : 'border-[#DFE6E1] bg-white shadow-[0_2px_10px_rgba(24,34,30,0.03)] hover:border-[#6B9B84] hover:shadow-[0_6px_20px_rgba(24,34,30,0.06)]'
+                      ? 'border-[#5B6E52] bg-[#F1EADD]/80 ring-1 ring-[#5B6E52]'
+                      : 'border-[#E3D9C9] bg-white shadow-[0_2px_10px_rgba(47,54,43,0.03)] hover:border-[#8EA37E] hover:shadow-[0_6px_20px_rgba(47,54,43,0.06)]'
                   }`}
                 >
                   <FoodThumbnail

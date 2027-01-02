@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { AppLogo, IconApple, IconGoogle } from '@/components/Icons';
+import { Mascot } from '@/components/Mascot';
 import { webApi } from '@/lib/api';
 
 export default function LoginPage() {
@@ -58,16 +59,25 @@ export default function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-          <AppLogo className="mx-auto mb-4 h-14 w-14 rounded-2xl shadow-md shadow-[#2D5A47]/20" />
-          <h1 className="text-2xl font-bold tracking-tight text-[#18221E]">
-            เข้าสู่ระบบ PuenKhumKal
-          </h1>
-          <p className="mt-2 text-sm text-[#5C6B64]">
+          <Mascot
+            pose="hero"
+            className="mx-auto mb-4 h-36 w-36 rounded-3xl border border-[#E3D9C9] bg-[#FAF6EF] p-1 shadow-md shadow-[#5B6E52]/10"
+          />
+          <div className="inline-flex items-center gap-2">
+            <AppLogo className="h-7 w-7 rounded-lg shadow-sm shadow-[#5B6E52]/20" />
+            <h1 className="text-2xl font-bold tracking-tight text-[#2F362B]">
+              PuenKhumKal
+            </h1>
+          </div>
+          <p className="mt-1.5 text-xs font-medium tracking-wide text-[#5B6E52]">
+            Move • Eat • Live Well
+          </p>
+          <p className="mt-2 text-sm text-[#646E5D]">
             เพื่อนคุมแคลและวางแผนการกินกับการออกกำลังกายของคุณ
           </p>
         </div>
 
-        <div className="rounded-3xl border border-[#DFE6E1] bg-white p-6 shadow-[0_4px_24px_rgba(24,34,30,0.05)] sm:p-8">
+        <div className="rounded-3xl border border-[#E3D9C9] bg-white p-6 shadow-[0_4px_24px_rgba(47,54,43,0.05)] sm:p-8">
           <div className="space-y-3">
             {hasGoogleClient ? (
               <GoogleSignInButton

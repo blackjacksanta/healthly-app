@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { AnimatedListItem, useAnimatedRemoval } from '@/components/AnimatedPresence';
 import { ExercisePickerModal } from '@/components/ExercisePickerModal';
 import { InfoReferenceButton } from '@/components/InfoReferenceButton';
+import { Mascot } from '@/components/Mascot';
 import { MuscleDiagram } from '@/components/MuscleDiagram';
 import { webApi } from '@/lib/api';
 import {
@@ -384,10 +385,10 @@ export default function WorkoutsPage() {
       <section className="card-surface p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#5C6B64]">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[#646E5D]">
               สรุปผลรวมการฝึกซ้อมและแคลอรีวันนี้
             </p>
-            <h2 className="mt-0.5 text-lg font-semibold text-[#18221E]">
+            <h2 className="mt-0.5 text-lg font-semibold text-[#2F362B]">
               {todayWorkout
                 ? `วันนี้ (วัน${DAY_NAMES[todayDayOfWeek]}): ${todayWorkout.split_name}`
                 : `วันนี้ (วัน${DAY_NAMES[todayDayOfWeek] ?? '-'}): วันพัก / Recovery`}
@@ -400,8 +401,8 @@ export default function WorkoutsPage() {
             onClick={handleToggleWorkoutDone}
             className={`shrink-0 rounded-full px-5 py-2.5 text-xs font-semibold transition ${
               workoutCompleted
-                ? 'bg-[#EEF2EF] text-[#2D5A47] ring-1 ring-[#6B9B84] hover:bg-[#DFE6E1]'
-                : 'bg-[#2D5A47] text-white hover:bg-[#234738]'
+                ? 'bg-[#F1EADD] text-[#5B6E52] ring-1 ring-[#8EA37E] hover:bg-[#E3D9C9]'
+                : 'bg-[#5B6E52] text-white hover:bg-[#4A5A42]'
             } disabled:opacity-50`}
           >
             {confirmingWorkout
@@ -413,51 +414,51 @@ export default function WorkoutsPage() {
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
-            <p className="text-[11px] font-medium text-[#5C6B64]">กินไปแล้ววันนี้</p>
-            <p className="mt-0.5 text-xl font-bold tabular-nums text-[#18221E]">
-              {todayCalories.toLocaleString()} <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
+          <div className="rounded-2xl border border-[#E3D9C9] bg-[#F1EADD]/80 px-4 py-3">
+            <p className="text-[11px] font-medium text-[#646E5D]">กินไปแล้ววันนี้</p>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-[#2F362B]">
+              {todayCalories.toLocaleString()} <span className="text-xs font-medium text-[#646E5D]">kcal</span>
             </p>
           </div>
-          <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
-            <p className="text-[11px] font-medium text-[#5C6B64]">
+          <div className="rounded-2xl border border-[#E3D9C9] bg-[#F1EADD]/80 px-4 py-3">
+            <p className="text-[11px] font-medium text-[#646E5D]">
               {workoutCompleted || todayExtraBurn > 0 ? 'เผาผลาญวันนี้ (รวมเพิ่มเติม)' : 'เผาผลาญวันนี้ (ตามแผน)'}
             </p>
             <p
               className={`mt-0.5 text-xl font-bold tabular-nums ${
-                todayTotalBurn > 0 ? 'text-[#2D5A47]' : 'text-[#18221E]'
+                todayTotalBurn > 0 ? 'text-[#5B6E52]' : 'text-[#2F362B]'
               }`}
             >
               {todayTotalBurn > 0 ? `-${todayTotalBurn.toLocaleString()}` : `~${todayPlannedBurn.toLocaleString()}`}{' '}
-              <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
+              <span className="text-xs font-medium text-[#646E5D]">kcal</span>
             </p>
             {todayExtraBurn > 0 && (
-              <p className="mt-0.5 text-[11px] text-[#5C6B64] tabular-nums">
+              <p className="mt-0.5 text-[11px] text-[#646E5D] tabular-nums">
                 กิจกรรมเพิ่มเติม -{todayExtraBurn.toLocaleString()} kcal
               </p>
             )}
           </div>
-          <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
-            <p className="text-[11px] font-medium text-[#5C6B64]">พลังงานสุทธิ (Net)</p>
-            <p className="mt-0.5 text-xl font-bold tabular-nums text-[#18221E]">
-              {netKcal.toLocaleString()} <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
+          <div className="rounded-2xl border border-[#E3D9C9] bg-[#F1EADD]/80 px-4 py-3">
+            <p className="text-[11px] font-medium text-[#646E5D]">พลังงานสุทธิ (Net)</p>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-[#2F362B]">
+              {netKcal.toLocaleString()} <span className="text-xs font-medium text-[#646E5D]">kcal</span>
             </p>
             {diffVsTdee !== null && (
               <p
                 className={`mt-0.5 text-[11px] font-medium tabular-nums ${
-                  diffVsTdee > 0 ? 'text-[#C26E48]' : 'text-[#2D5A47]'
+                  diffVsTdee > 0 ? 'text-[#BC7354]' : 'text-[#5B6E52]'
                 }`}
               >
                 {diffVsTdee > 0 ? `เกินดุล +${diffVsTdee}` : `ขาดดุล ${diffVsTdee}`} vs TDEE
               </p>
             )}
           </div>
-          <div className="rounded-2xl border border-[#DFE6E1] bg-[#EEF2EF]/80 px-4 py-3">
-            <p className="text-[11px] font-medium text-[#5C6B64]">เผาผลาญรวมทั้งสัปดาห์</p>
-            <p className="mt-0.5 text-xl font-bold tabular-nums text-[#2D5A47]">
-              ~{(weeklyBurn + todayExtraBurn).toLocaleString()} <span className="text-xs font-medium text-[#5C6B64]">kcal</span>
+          <div className="rounded-2xl border border-[#E3D9C9] bg-[#F1EADD]/80 px-4 py-3">
+            <p className="text-[11px] font-medium text-[#646E5D]">เผาผลาญรวมทั้งสัปดาห์</p>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-[#5B6E52]">
+              ~{(weeklyBurn + todayExtraBurn).toLocaleString()} <span className="text-xs font-medium text-[#646E5D]">kcal</span>
             </p>
-            <p className="mt-0.5 text-[11px] text-[#5C6B64]">
+            <p className="mt-0.5 text-[11px] text-[#646E5D]">
               {workouts.length} วัน · {totalExercises} ท่าฝึกทั้งหมด
             </p>
           </div>
@@ -571,7 +572,7 @@ export default function WorkoutsPage() {
             <span className="font-medium text-zinc-700">
               กิจกรรมที่บันทึกไว้ ({selectedActivityDate === todayDate ? 'วันนี้' : selectedActivityDate})
             </span>
-            <span className="tabular-nums font-semibold text-[#2D5A47]">
+            <span className="tabular-nums font-semibold text-[#5B6E52]">
               รวมเผาผลาญเพิ่มเติม {displayedExtraBurn.toLocaleString()} kcal
             </span>
           </div>
@@ -608,7 +609,7 @@ export default function WorkoutsPage() {
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
-                    <span className="text-xs font-semibold tabular-nums text-[#2D5A47]">
+                    <span className="text-xs font-semibold tabular-nums text-[#5B6E52]">
                       -{act.calories_burned.toLocaleString()} kcal
                     </span>
                     <button
@@ -629,21 +630,28 @@ export default function WorkoutsPage() {
       {/* Header + Flexible Multi-Equipment Selector */}
       <section className="card-surface space-y-5 p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                โปรแกรมออกกำลังกาย
+          <div className="flex items-center gap-3.5">
+            <Mascot
+              pose="workout"
+              framed
+              className="hidden h-16 w-16 rounded-2xl sm:flex"
+            />
+            <div>
+              <div className="flex items-center gap-1.5">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#646E5D]">
+                  โปรแกรมออกกำลังกาย
+                </p>
+                <InfoReferenceButton topic="workout" label="ดูแหล่งอ้างอิงท่าฝึกและแคลอรี MET" />
+              </div>
+              <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-[#2F362B]">
+                {activeMode.name}
+              </h1>
+              <p className="mt-1 text-xs tabular-nums text-[#646E5D]">
+                {activeMode.goal_type.toUpperCase()} · {activeMode.workout_days_per_week} วัน/สัปดาห์ ·{' '}
+                {activeMode.session_duration_min} นาที · เผาผลาญรวมประมาณ{' '}
+                <strong className="text-[#5B6E52]">~{weeklyBurn.toLocaleString()} kcal/สัปดาห์</strong>
               </p>
-              <InfoReferenceButton topic="workout" label="ดูแหล่งอ้างอิงท่าฝึกและแคลอรี MET" />
             </div>
-            <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-zinc-950">
-              {activeMode.name}
-            </h1>
-            <p className="mt-1 text-xs tabular-nums text-zinc-500">
-              {activeMode.goal_type.toUpperCase()} · {activeMode.workout_days_per_week} วัน/สัปดาห์ ·{' '}
-              {activeMode.session_duration_min} นาที · เผาผลาญรวมประมาณ{' '}
-              <strong className="text-teal-800">~{weeklyBurn.toLocaleString()} kcal/สัปดาห์</strong>
-            </p>
           </div>
 
           <button
@@ -671,8 +679,8 @@ export default function WorkoutsPage() {
                   onClick={() => toggleEquipment(opt.value)}
                   className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? 'border-[#2D5A47] bg-[#2D5A47] text-white'
-                      : 'border-[#DFE6E1] bg-[#EEF2EF] text-[#18221E] hover:border-[#6B9B84] hover:text-[#2D5A47]'
+                      ? 'border-[#5B6E52] bg-[#5B6E52] text-white'
+                      : 'border-[#E3D9C9] bg-[#F1EADD] text-[#2F362B] hover:border-[#8EA37E] hover:text-[#5B6E52]'
                   }`}
                 >
                   {opt.short}
@@ -717,7 +725,7 @@ export default function WorkoutsPage() {
                         วัน{DAY_NAMES[wt.day_of_week] ?? wt.day_of_week}
                       </p>
                       {wt.day_of_week === todayDayOfWeek && (
-                        <span className="rounded-full bg-[#2D5A47] px-2 py-0.5 text-[10px] font-semibold text-white">
+                        <span className="rounded-full bg-[#5B6E52] px-2 py-0.5 text-[10px] font-semibold text-white">
                           วันนี้
                         </span>
                       )}

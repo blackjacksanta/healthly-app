@@ -3,7 +3,7 @@ import { AppShell } from '@/components/AppShell';
 import './globals.css';
 
 export const viewport: Viewport = {
-  themeColor: '#2D5A47',
+  themeColor: '#5B6E52',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     title: 'PuenKhumKal',
   },
   icons: {
-    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    apple: [{ url: '/brand/logo-icon.jpg', sizes: '1024x1024', type: 'image/jpeg' }],
   },
 };
 

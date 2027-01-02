@@ -1,20 +1,20 @@
 /**
- * Nordic Sage design tokens — shared visual language with apps/web (PuenKhumKal).
+ * Warm Sage & Cream design tokens — shared visual language with apps/web (PuenKhumKal).
  */
 export const colors = {
-  bg: '#F6F8F6',
+  bg: '#FAF6EF',
   card: '#FFFFFF',
-  soft: '#EEF2EF',
-  border: '#DFE6E1',
-  text: '#18221E',
-  muted: '#5C6B64',
-  subtle: '#7A8A82',
-  primary: '#2D5A47',
-  primaryDark: '#234738',
+  soft: '#F1EADD',
+  border: '#E3D9C9',
+  text: '#2F362B',
+  muted: '#646E5D',
+  subtle: '#858E7E',
+  primary: '#5B6E52',
+  primaryDark: '#4A5A42',
   primaryFg: '#FFFFFF',
-  secondary: '#6B9B84',
-  warm: '#D9825B',
-  warmDark: '#C26E48',
+  secondary: '#8EA37E',
+  warm: '#D48A6A',
+  warmDark: '#BC7354',
   dangerBg: '#FEF2F2',
   dangerBorder: '#FECACA',
   dangerText: '#B91C1C',

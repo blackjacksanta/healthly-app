@@ -5,8 +5,8 @@ interface MuscleDiagramProps {
   compact?: boolean;
 }
 
-const ACTIVE_COLOR = '#2D5A47';
-const BASE_COLOR = '#EEF2EF';
+const ACTIVE_COLOR = '#5B6E52';
+const BASE_COLOR = '#F1EADD';
 const OUTLINE_COLOR = '#9DB0A5';
 
 /**

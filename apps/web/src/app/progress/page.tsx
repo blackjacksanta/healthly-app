@@ -4,6 +4,7 @@ import type { DailyLog, WorkoutTemplate } from '@healthy/shared-types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
+import { Mascot } from '@/components/Mascot';
 import { type DashboardResponse, webApi } from '@/lib/api';
 import { estimateWorkoutCalories } from '@/lib/exerciseMeta';
 
@@ -40,7 +41,7 @@ function WeightTrendChart({ logs }: { logs: DailyLog[] }) {
 
   if (points.length === 0) {
     return (
-      <div className="flex h-48 items-center justify-center rounded-2xl border border-dashed border-[#DFE6E1] bg-[#F6F8F6]/60 px-4 text-center text-xs text-[#5C6B64]">
+      <div className="flex h-48 items-center justify-center rounded-2xl border border-dashed border-[#E3D9C9] bg-[#FAF6EF]/60 px-4 text-center text-xs text-[#646E5D]">
         ยังไม่มีบันทึกน้ำหนักในช่วงเวลานี้ — กรอกน้ำหนักเช้าด้านบนเพื่อเริ่มสร้างกราฟแนวโน้ม
       </div>
     );
@@ -80,8 +81,8 @@ function WeightTrendChart({ logs }: { logs: DailyLog[] }) {
       <svg viewBox={`0 0 ${width} ${height}`} className="h-52 w-full min-w-[320px]">
         <defs>
           <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6B9B84" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#6B9B84" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="#8EA37E" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#8EA37E" stopOpacity="0.02" />
           </linearGradient>
         </defs>
 
@@ -89,8 +90,8 @@ function WeightTrendChart({ logs }: { logs: DailyLog[] }) {
           const y = getY(val);
           return (
             <g key={idx}>
-              <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="#EEF2EF" strokeWidth="1.5" />
-              <text x={padX - 6} y={y + 4} textAnchor="end" fontSize="10" fill="#7A8A82">
+              <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="#F1EADD" strokeWidth="1.5" />
+              <text x={padX - 6} y={y + 4} textAnchor="end" fontSize="10" fill="#858E7E">
                 {val.toFixed(1)}
               </text>
             </g>
@@ -99,7 +100,7 @@ function WeightTrendChart({ logs }: { logs: DailyLog[] }) {
 
         {areaPath && <path d={areaPath} fill="url(#weightAreaGrad)" />}
         {points.length > 1 && (
-          <path d={linePath} fill="none" stroke="#2D5A47" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={linePath} fill="none" stroke="#5B6E52" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         )}
 
         {points.map((p, i) => {
@@ -109,10 +110,10 @@ function WeightTrendChart({ logs }: { logs: DailyLog[] }) {
             points.length <= 7 || i === 0 || i === points.length - 1 || i % Math.ceil(points.length / 5) === 0;
           return (
             <g key={p.log_date}>
-              <circle cx={cx} cy={cy} r="4" fill="#FFFFFF" stroke="#2D5A47" strokeWidth="2.2" />
+              <circle cx={cx} cy={cy} r="4" fill="#FFFFFF" stroke="#5B6E52" strokeWidth="2.2" />
               <title>{`${formatThaiShortDate(p.log_date)}: ${p.morning_weight_kg} กก.`}</title>
               {showLabel && (
-                <text x={cx} y={height - 6} textAnchor="middle" fontSize="10" fill="#5C6B64">
+                <text x={cx} y={height - 6} textAnchor="middle" fontSize="10" fill="#646E5D">
                   {formatThaiShortDate(p.log_date)}
                 </text>
               )}
@@ -149,7 +150,7 @@ function CalorieBarChart({
 
   if (items.length === 0) {
     return (
-      <div className="flex h-48 items-center justify-center rounded-2xl border border-dashed border-[#DFE6E1] bg-[#F6F8F6]/60 px-4 text-center text-xs text-[#5C6B64]">
+      <div className="flex h-48 items-center justify-center rounded-2xl border border-dashed border-[#E3D9C9] bg-[#FAF6EF]/60 px-4 text-center text-xs text-[#646E5D]">
         ยังไม่มีบันทึกแคลอรีในช่วงเวลานี้ — บันทึกมื้ออาหารที่หน้าแผนอาหารเพื่อดูกราฟเปรียบเทียบเป้าหมาย
       </div>
     );
@@ -175,8 +176,8 @@ function CalorieBarChart({
           const y = padY + plotH - frac * plotH;
           return (
             <g key={idx}>
-              <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="#EEF2EF" strokeWidth="1.5" />
-              <text x={padX - 6} y={y + 4} textAnchor="end" fontSize="10" fill="#7A8A82">
+              <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="#F1EADD" strokeWidth="1.5" />
+              <text x={padX - 6} y={y + 4} textAnchor="end" fontSize="10" fill="#858E7E">
                 {val}
               </text>
             </g>
@@ -202,13 +203,13 @@ function CalorieBarChart({
                 width={barW}
                 height={h}
                 rx="6"
-                fill={isOver ? '#D9825B' : '#2D5A47'}
+                fill={isOver ? '#D48A6A' : '#5B6E52'}
                 opacity="0.92"
               >
                 <title>{tooltipText}</title>
               </rect>
               {showLabel && (
-                <text x={x + barW / 2} y={height - 6} textAnchor="middle" fontSize="10" fill="#5C6B64">
+                <text x={x + barW / 2} y={height - 6} textAnchor="middle" fontSize="10" fill="#646E5D">
                   {formatThaiShortDate(item.log_date)}
                 </text>
               )}
@@ -223,11 +224,11 @@ function CalorieBarChart({
               y1={targetY}
               x2={width - padX}
               y2={targetY}
-              stroke="#6B9B84"
+              stroke="#8EA37E"
               strokeWidth="1.8"
               strokeDasharray="5 4"
             />
-            <text x={width - padX} y={Math.max(12, targetY - 5)} textAnchor="end" fontSize="10" fill="#2D5A47" fontWeight="600">
+            <text x={width - padX} y={Math.max(12, targetY - 5)} textAnchor="end" fontSize="10" fill="#5B6E52" fontWeight="600">
               เป้า {targetKcal.toLocaleString()}
             </text>
           </g>
@@ -414,16 +415,22 @@ export default function ProgressPage() {
     <div className="space-y-6">
       {/* Header + Range Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#18221E]">
-            ความก้าวหน้าและสถิติ
-          </h1>
-          <p className="mt-0.5 text-sm text-[#5C6B64]">
+        <div className="flex items-center gap-3.5">
+          <Mascot
+            pose="run"
+            framed
+            className="hidden h-14 w-14 rounded-2xl sm:flex"
+          />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[#2F362B]">
+              ความก้าวหน้าและสถิติ
+            </h1>
+          <p className="mt-0.5 text-sm text-[#646E5D]">
             ติดตามแนวโน้มน้ำหนัก แคลอรีเฉลี่ย การฝึกซ้อม และการพักผ่อนย้อนหลัง
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-full border border-[#DFE6E1] bg-white p-1">
+        <div className="inline-flex items-center gap-1 rounded-full border border-[#E3D9C9] bg-white p-1">
           {([7, 14, 30] as RangeDays[]).map((d) => (
             <button
               key={d}
@@ -431,8 +438,8 @@ export default function ProgressPage() {
               onClick={() => setRange(d)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 range === d
-                  ? 'bg-[#2D5A47] text-white'
-                  : 'text-[#5C6B64] hover:bg-[#EEF2EF] hover:text-[#2D5A47]'
+                  ? 'bg-[#5B6E52] text-white'
+                  : 'text-[#646E5D] hover:bg-[#F1EADD] hover:text-[#5B6E52]'
               }`}
             >
               {d} วัน
@@ -442,7 +449,7 @@ export default function ProgressPage() {
       </div>
 
       {notice && (
-        <div className="rounded-2xl border border-[#B5CCC0] bg-[#EEF2EF] px-4 py-2.5 text-xs font-medium text-[#2D5A47]">
+        <div className="rounded-2xl border border-[#C7D2B9] bg-[#F1EADD] px-4 py-2.5 text-xs font-medium text-[#5B6E52]">
           {notice}
         </div>
       )}
@@ -455,11 +462,11 @@ export default function ProgressPage() {
       {/* KPI Summary Cards */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="card-surface p-4">
-          <p className="text-[11px] font-medium text-[#5C6B64]">น้ำหนักล่าสุด</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-[#18221E]">
+          <p className="text-[11px] font-medium text-[#646E5D]">น้ำหนักล่าสุด</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-[#2F362B]">
             {stats.latestWeight !== null ? `${stats.latestWeight} กก.` : '—'}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#5C6B64]">
+          <p className="mt-0.5 text-[11px] text-[#646E5D]">
             {stats.weightDelta !== null
               ? `${stats.weightDelta > 0 ? '+' : ''}${stats.weightDelta} กก. ใน ${range} วัน`
               : 'บันทึกเพิ่มเพื่อดูแนวโน้ม'}
@@ -467,11 +474,11 @@ export default function ProgressPage() {
         </div>
 
         <div className="card-surface p-4">
-          <p className="text-[11px] font-medium text-[#5C6B64]">แคลอรีสุทธิเฉลี่ย/วัน (Net)</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-[#18221E]">
+          <p className="text-[11px] font-medium text-[#646E5D]">แคลอรีสุทธิเฉลี่ย/วัน (Net)</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-[#2F362B]">
             {stats.avgNetCalories !== null ? `${stats.avgNetCalories.toLocaleString()}` : '—'}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#5C6B64]">
+          <p className="mt-0.5 text-[11px] text-[#646E5D]">
             {stats.avgCalories !== null
               ? stats.avgBurn > 0
                 ? `กิน ${stats.avgCalories.toLocaleString()} - ซ้อม ${stats.avgBurn.toLocaleString()} kcal`
@@ -481,24 +488,24 @@ export default function ProgressPage() {
         </div>
 
         <div className="card-surface p-4">
-          <p className="text-[11px] font-medium text-[#5C6B64]">ฝึกซ้อมสำเร็จ</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-[#18221E]">
+          <p className="text-[11px] font-medium text-[#646E5D]">ฝึกซ้อมสำเร็จ</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-[#2F362B]">
             {stats.workoutsDone}
             {stats.plannedWorkouts ? (
-              <span className="text-sm font-medium text-[#5C6B64]"> / {stats.plannedWorkouts} ครั้ง</span>
+              <span className="text-sm font-medium text-[#646E5D]"> / {stats.plannedWorkouts} ครั้ง</span>
             ) : (
-              <span className="text-sm font-medium text-[#5C6B64]"> ครั้ง</span>
+              <span className="text-sm font-medium text-[#646E5D]"> ครั้ง</span>
             )}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#5C6B64]">ในรอบ {range} วันล่าสุด</p>
+          <p className="mt-0.5 text-[11px] text-[#646E5D]">ในรอบ {range} วันล่าสุด</p>
         </div>
 
         <div className="card-surface p-4">
-          <p className="text-[11px] font-medium text-[#5C6B64]">การนอนหลับเฉลี่ย</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-[#18221E]">
+          <p className="text-[11px] font-medium text-[#646E5D]">การนอนหลับเฉลี่ย</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-[#2F362B]">
             {stats.avgSleep !== null ? `${stats.avgSleep} ชม.` : '—'}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#5C6B64]">เป้าหมายแนะนำ 7–8 ชม./คืน</p>
+          <p className="mt-0.5 text-[11px] text-[#646E5D]">เป้าหมายแนะนำ 7–8 ชม./คืน</p>
         </div>
       </section>
 
@@ -506,20 +513,20 @@ export default function ProgressPage() {
       <section className="card-surface p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-[#18221E]">เช็กอินวันนี้</h2>
-            <p className="text-xs text-[#5C6B64]">
+            <h2 className="text-sm font-semibold text-[#2F362B]">เช็กอินวันนี้</h2>
+            <p className="text-xs text-[#646E5D]">
               บันทึกน้ำหนักตอนเช้า ชม.การนอน และระดับพลังงานเพื่อเพิ่มความแม่นยำในการปรับแคลอรี
             </p>
           </div>
           {dashboard?.today.date && (
-            <span className="rounded-full bg-[#EEF2EF] px-3 py-1 text-[11px] font-medium text-[#2D5A47]">
+            <span className="rounded-full bg-[#F1EADD] px-3 py-1 text-[11px] font-medium text-[#5B6E52]">
               {formatThaiShortDate(dashboard.today.date)}
             </span>
           )}
         </div>
 
         <form onSubmit={handleSaveCheckIn} className="grid gap-3 sm:grid-cols-4 sm:items-end">
-          <label className="block text-xs font-medium text-[#5C6B64]">
+          <label className="block text-xs font-medium text-[#646E5D]">
             น้ำหนักเช้า (กก.)
             <input
               type="number"
@@ -532,7 +539,7 @@ export default function ProgressPage() {
               className="input-field mt-1 py-2 text-xs"
             />
           </label>
-          <label className="block text-xs font-medium text-[#5C6B64]">
+          <label className="block text-xs font-medium text-[#646E5D]">
             นอนหลับ (ชั่วโมง)
             <input
               type="number"
@@ -545,7 +552,7 @@ export default function ProgressPage() {
               className="input-field mt-1 py-2 text-xs"
             />
           </label>
-          <label className="block text-xs font-medium text-[#5C6B64]">
+          <label className="block text-xs font-medium text-[#646E5D]">
             ระดับพลังงาน (1–5)
             <select
               value={energyInput}
@@ -568,28 +575,28 @@ export default function ProgressPage() {
       {/* Charts Grid */}
       {loading ? (
         <div className="grid gap-5 lg:grid-cols-2">
-          <div className="h-64 animate-pulse rounded-3xl bg-[#EEF2EF]" />
-          <div className="h-64 animate-pulse rounded-3xl bg-[#EEF2EF]" />
+          <div className="h-64 animate-pulse rounded-3xl bg-[#F1EADD]" />
+          <div className="h-64 animate-pulse rounded-3xl bg-[#F1EADD]" />
         </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
           <section className="card-surface p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#18221E]">แนวโน้มน้ำหนักตัว</h2>
-              <span className="text-[11px] text-[#5C6B64]">หน่วย: กก.</span>
+              <h2 className="text-sm font-semibold text-[#2F362B]">แนวโน้มน้ำหนักตัว</h2>
+              <span className="text-[11px] text-[#646E5D]">หน่วย: กก.</span>
             </div>
             <WeightTrendChart logs={logs} />
           </section>
 
           <section className="card-surface p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#18221E]">แคลอรีสุทธิ (Net) เทียบเป้าหมาย</h2>
-              <div className="flex items-center gap-3 text-[11px] text-[#5C6B64]">
+              <h2 className="text-sm font-semibold text-[#2F362B]">แคลอรีสุทธิ (Net) เทียบเป้าหมาย</h2>
+              <div className="flex items-center gap-3 text-[11px] text-[#646E5D]">
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#2D5A47]" /> ในเป้า
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#5B6E52]" /> ในเป้า
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#D9825B]" /> เกินเป้า
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#D48A6A]" /> เกินเป้า
                 </span>
               </div>
             </div>
@@ -603,10 +610,10 @@ export default function ProgressPage() {
         <section className="card-surface p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-[#5C6B64]">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[#646E5D]">
                 Weekly Adaptive Review
               </p>
-              <h2 className="mt-0.5 text-base font-semibold text-[#18221E]">
+              <h2 className="mt-0.5 text-base font-semibold text-[#2F362B]">
                 สรุปคำแนะนำปรับแผนประจำสัปดาห์
               </h2>
             </div>
@@ -616,29 +623,29 @@ export default function ProgressPage() {
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl bg-[#EEF2EF] px-4 py-3">
-              <p className="text-[11px] text-[#5C6B64]">น้ำหนักเฉลี่ยสัปดาห์นี้</p>
-              <p className="mt-0.5 text-lg font-bold tabular-nums text-[#18221E]">
+            <div className="rounded-2xl bg-[#F1EADD] px-4 py-3">
+              <p className="text-[11px] text-[#646E5D]">น้ำหนักเฉลี่ยสัปดาห์นี้</p>
+              <p className="mt-0.5 text-lg font-bold tabular-nums text-[#2F362B]">
                 {weeklyReview.current_avg_weight_kg !== null
                   ? `${weeklyReview.current_avg_weight_kg} กก.`
                   : 'รอข้อมูล'}
               </p>
             </div>
-            <div className="rounded-2xl bg-[#EEF2EF] px-4 py-3">
-              <p className="text-[11px] text-[#5C6B64]">เป้าหมายแคลอรีแนะนำ</p>
-              <p className="mt-0.5 text-lg font-bold tabular-nums text-[#2D5A47]">
+            <div className="rounded-2xl bg-[#F1EADD] px-4 py-3">
+              <p className="text-[11px] text-[#646E5D]">เป้าหมายแคลอรีแนะนำ</p>
+              <p className="mt-0.5 text-lg font-bold tabular-nums text-[#5B6E52]">
                 {weeklyReview.recommended_calories.toLocaleString()} kcal
               </p>
             </div>
-            <div className="rounded-2xl bg-[#EEF2EF] px-4 py-3">
-              <p className="text-[11px] text-[#5C6B64]">คะแนนความสม่ำเสมอ</p>
-              <p className="mt-0.5 text-lg font-bold tabular-nums text-[#18221E]">
+            <div className="rounded-2xl bg-[#F1EADD] px-4 py-3">
+              <p className="text-[11px] text-[#646E5D]">คะแนนความสม่ำเสมอ</p>
+              <p className="mt-0.5 text-lg font-bold tabular-nums text-[#2F362B]">
                 {Math.round(weeklyReview.adherence_score)}%
               </p>
             </div>
           </div>
 
-          <p className="mt-3 text-xs leading-relaxed text-[#5C6B64]">
+          <p className="mt-3 text-xs leading-relaxed text-[#646E5D]">
             {weeklyReview.summary}
           </p>
         </section>
@@ -646,20 +653,20 @@ export default function ProgressPage() {
 
       {/* Recent Logs Table */}
       <section className="card-surface overflow-hidden">
-        <div className="border-b border-[#EEF2EF] px-5 py-4">
-          <h2 className="text-sm font-semibold text-[#18221E]">
+        <div className="border-b border-[#F1EADD] px-5 py-4">
+          <h2 className="text-sm font-semibold text-[#2F362B]">
             ประวัติบันทึกรายวัน ({logs.length} รายการ)
           </h2>
         </div>
 
         {logs.length === 0 ? (
-          <div className="px-5 py-10 text-center text-xs text-[#5C6B64]">
+          <div className="px-5 py-10 text-center text-xs text-[#646E5D]">
             ยังไม่มีประวัติในช่วง {range} วันล่าสุด
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[540px] text-left text-xs">
-              <thead className="bg-[#F6F8F6] text-[#5C6B64]">
+              <thead className="bg-[#FAF6EF] text-[#646E5D]">
                 <tr>
                   <th className="px-5 py-3 font-medium">วันที่</th>
                   <th className="px-4 py-3 font-medium">น้ำหนัก</th>
@@ -671,7 +678,7 @@ export default function ProgressPage() {
                   <th className="px-5 py-3 font-medium">การฝึก</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2EF]">
+              <tbody className="divide-y divide-[#F1EADD]">
                 {[...logs]
                   .sort((a, b) => b.log_date.localeCompare(a.log_date))
                   .map((log) => {
@@ -680,22 +687,22 @@ export default function ProgressPage() {
                     const net = intake !== null ? Math.max(0, intake - burn) : null;
                     const diff = net !== null && targetKcal > 0 ? net - targetKcal : null;
                     return (
-                      <tr key={log.log_date} className="hover:bg-[#F6F8F6]/70">
-                        <td className="px-5 py-3 font-medium text-[#18221E]">
+                      <tr key={log.log_date} className="hover:bg-[#FAF6EF]/70">
+                        <td className="px-5 py-3 font-medium text-[#2F362B]">
                           {formatThaiShortDate(log.log_date)}
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[#18221E]">
+                        <td className="px-4 py-3 tabular-nums text-[#2F362B]">
                           {log.morning_weight_kg !== null ? `${log.morning_weight_kg} กก.` : '—'}
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[#5C6B64]">
+                        <td className="px-4 py-3 tabular-nums text-[#646E5D]">
                           {intake !== null ? intake.toLocaleString() : '—'}
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[#2D5A47]">
+                        <td className="px-4 py-3 tabular-nums text-[#5B6E52]">
                           {burn > 0 ? `-${burn.toLocaleString()}` : '—'}
                         </td>
                         <td className="px-4 py-3 tabular-nums">
                           {net !== null ? (
-                            <span className="font-semibold text-[#18221E]">
+                            <span className="font-semibold text-[#2F362B]">
                               {net.toLocaleString()}
                             </span>
                           ) : (
@@ -704,7 +711,7 @@ export default function ProgressPage() {
                           {diff !== null && (
                             <span
                               className={`ml-1.5 text-[11px] ${
-                                diff > 0 ? 'text-[#C26E48]' : 'text-[#2D5A47]'
+                                diff > 0 ? 'text-[#BC7354]' : 'text-[#5B6E52]'
                               }`}
                             >
                               ({diff > 0 ? '+' : ''}
@@ -712,20 +719,20 @@ export default function ProgressPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[#5C6B64]">
+                        <td className="px-4 py-3 tabular-nums text-[#646E5D]">
                           {log.actual_protein_g ?? 0}g / {log.actual_carbs_g ?? 0}g /{' '}
                           {log.actual_fat_g ?? 0}g
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[#5C6B64]">
+                        <td className="px-4 py-3 tabular-nums text-[#646E5D]">
                           {log.sleep_hours !== null ? `${log.sleep_hours} ชม.` : '—'}
                         </td>
                         <td className="px-5 py-3">
                           {log.workout_completed ? (
-                            <span className="inline-flex rounded-full bg-[#EEF2EF] px-2.5 py-0.5 text-[11px] font-medium text-[#2D5A47]">
+                            <span className="inline-flex rounded-full bg-[#F1EADD] px-2.5 py-0.5 text-[11px] font-medium text-[#5B6E52]">
                               สำเร็จ
                             </span>
                           ) : (
-                            <span className="text-[11px] text-[#7A8A82]">—</span>
+                            <span className="text-[11px] text-[#858E7E]">—</span>
                           )}
                         </td>
                       </tr>

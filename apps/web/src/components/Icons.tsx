@@ -111,18 +111,11 @@ export function IconUtensils({ className }: IconProps) {
 
 export function AppLogo({ className }: IconProps) {
   return (
-    <svg viewBox="0 0 120 120" className={className} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="pk-logo-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#356651" />
-          <stop offset="100%" stopColor="#234738" />
-        </linearGradient>
-      </defs>
-      <rect width="120" height="120" rx="28" fill="url(#pk-logo-bg)" />
-      <circle cx="76" cy="36" r="9" fill="#D9825B" />
-      <path d="M28 58 H92 C92 78 78 90 60 90 C42 90 28 78 28 58 Z" fill="#F6F8F6" />
-      <path d="M60 58 C60 40 46 31 35 35 C35 49 46 58 60 58 Z" fill="#B5CCC0" />
-    </svg>
+    <img
+      src="/brand/logo-icon.jpg"
+      alt="PuenKhumKal logo"
+      className={`select-none object-cover ${className ?? ''}`}
+    />
   );
 }
 

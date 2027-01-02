@@ -11,6 +11,7 @@ import type {
 import Link from 'next/link';
 import { useState } from 'react';
 import { LazyLoginBanner } from '@/components/LazyLoginBanner';
+import { Mascot } from '@/components/Mascot';
 import { webApi } from '@/lib/api';
 import { ACTIVITY_OPTIONS, EQUIPMENT_OPTIONS } from '@/lib/options';
 
@@ -167,16 +168,21 @@ export default function OnboardingPage() {
       <div className="mx-auto max-w-2xl space-y-6">
         <LazyLoginBanner user={user} onLinked={setUser} />
 
-        <div className="rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-            สร้างแผนเริ่มต้นสำเร็จ
+        <div className="rounded-3xl border border-[#E3D9C9] bg-white p-6 shadow-sm sm:p-8">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="inline-flex rounded-full bg-[#F1EADD] px-3 py-1 text-xs font-semibold text-[#5B6E52]">
+                สร้างแผนเริ่มต้นสำเร็จ
+              </div>
+              <h1 className="mt-3 text-2xl font-bold text-[#2F362B]">
+                ผลวิเคราะห์ร่างกายและเป้าหมายของคุณ
+              </h1>
+              <p className="mt-1 text-sm text-[#646E5D]">
+                คำนวณด้วยสูตร Mifflin-St Jeor และเกณฑ์ BMI สำหรับชาวเอเชีย
+              </p>
+            </div>
+            <Mascot pose="run" framed className="h-24 w-24 rounded-3xl" />
           </div>
-          <h1 className="mt-3 text-2xl font-bold text-slate-900">
-            ผลวิเคราะห์ร่างกายและเป้าหมายของคุณ
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            คำนวณด้วยสูตร Mifflin-St Jeor และเกณฑ์ BMI สำหรับชาวเอเชีย
-          </p>
 
           <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
             <div className="rounded-2xl bg-slate-50 p-4">

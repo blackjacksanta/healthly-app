@@ -282,8 +282,8 @@ export default function ModesPage() {
                       onClick={() => toggleEquipment(opt.value)}
                       className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                         active
-                          ? 'border-[#2D5A47] bg-[#2D5A47] text-white'
-                          : 'border-[#DFE6E1] bg-[#EEF2EF] text-[#18221E] hover:border-[#6B9B84] hover:text-[#2D5A47]'
+                          ? 'border-[#5B6E52] bg-[#5B6E52] text-white'
+                          : 'border-[#E3D9C9] bg-[#F1EADD] text-[#2F362B] hover:border-[#8EA37E] hover:text-[#5B6E52]'
                       }`}
                     >
                       {opt.short}
@@ -291,7 +291,7 @@ export default function ModesPage() {
                   );
                 })}
               </div>
-              <p className="mt-1.5 text-[11px] text-[#5C6B64]">
+              <p className="mt-1.5 text-[11px] text-[#646E5D]">
                 เลือกไว้ {selectedEquipment.length} ประเภท · ระบบจะสลับและผสมท่าฝึกจากอุปกรณ์ที่เลือกทั้งหมดอัตโนมัติ (ไม่มีผลต่อเป้าหมาย BMR/TDEE)
               </p>
             </div>
@@ -375,7 +375,7 @@ export default function ModesPage() {
                 key={mode.id}
                 isRemoving={isModeRemoving(mode.id)}
                 className={`card-surface p-5 ${
-                  isActive ? 'border-[#2D5A47] ring-2 ring-[#6B9B84]/35' : ''
+                  isActive ? 'border-[#5B6E52] ring-2 ring-[#8EA37E]/35' : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
