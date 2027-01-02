@@ -425,9 +425,10 @@ export default function ProgressPage() {
             <h1 className="text-2xl font-bold tracking-tight text-[#2F362B]">
               ความก้าวหน้าและสถิติ
             </h1>
-          <p className="mt-0.5 text-sm text-[#646E5D]">
-            ติดตามแนวโน้มน้ำหนัก แคลอรีเฉลี่ย การฝึกซ้อม และการพักผ่อนย้อนหลัง
-          </p>
+            <p className="mt-0.5 text-sm text-[#646E5D]">
+              ติดตามแนวโน้มน้ำหนัก แคลอรีเฉลี่ย การฝึกซ้อม และการพักผ่อนย้อนหลัง
+            </p>
+          </div>
         </div>
 
         <div className="inline-flex items-center gap-1 rounded-full border border-[#E3D9C9] bg-white p-1">
