@@ -2,6 +2,7 @@ import { calculateHealthMetrics, calculateWeeklyAdaptiveReview } from '@healthy/
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../lib/auth.js';
+import { addDaysIso, getBangkokDateIso, getIsoDayOfWeekFromIso } from '../lib/date.js';
 import {
   createExtraActivity,
   deleteExtraActivity,
@@ -38,10 +39,6 @@ const createExtraActivitySchema = z.object({
   source: z.enum(['manual', 'smartwatch']).optional(),
 });
 
-function formatDateUtc(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 export async function logRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireAuth);
 
@@ -69,18 +66,14 @@ export async function logRoutes(app: FastifyInstance): Promise<void> {
       modes.find((m) => m.id === user.active_mode_id) ?? modes[0] ?? null;
     const pinnedModes = modes.filter((m) => m.is_pinned);
 
-    const today = new Date();
-    const currentWeekStart = new Date(today);
-    currentWeekStart.setUTCDate(today.getUTCDate() - 6);
-    const prevWeekEnd = new Date(currentWeekStart);
-    prevWeekEnd.setUTCDate(currentWeekStart.getUTCDate() - 1);
-    const prevWeekStart = new Date(prevWeekEnd);
-    prevWeekStart.setUTCDate(prevWeekEnd.getUTCDate() - 6);
+    const todayIso = getBangkokDateIso();
+    const currentWeekStartIso = addDaysIso(todayIso, -6);
+    const prevWeekEndIso = addDaysIso(currentWeekStartIso, -1);
+    const prevWeekStartIso = addDaysIso(prevWeekEndIso, -6);
 
-    const todayIso = formatDateUtc(today);
     const [currentWeekLogs, previousWeekLogs, meals, workouts, extraActivities] = await Promise.all([
-      listDailyLogs(userId, formatDateUtc(currentWeekStart), todayIso),
-      listDailyLogs(userId, formatDateUtc(prevWeekStart), formatDateUtc(prevWeekEnd)),
+      listDailyLogs(userId, currentWeekStartIso, todayIso),
+      listDailyLogs(userId, prevWeekStartIso, prevWeekEndIso),
       activeMode ? listMealTemplates(userId, activeMode.id) : Promise.resolve([]),
       activeMode ? listWorkoutTemplates(userId, activeMode.id) : Promise.resolve([]),
       listExtraActivitiesByDate(userId, todayIso),
@@ -109,11 +102,9 @@ export async function logRoutes(app: FastifyInstance): Promise<void> {
         })
       : null;
 
-    const jsDay = today.getUTCDay();
-    const isoDay = jsDay === 0 ? 7 : jsDay; // 1=Mon .. 7=Sun
+    const isoDay = getIsoDayOfWeekFromIso(todayIso); // 1=Mon .. 7=Sun (Asia/Bangkok)
     const todayWorkout = workouts.find((w) => w.day_of_week === isoDay) ?? null;
-    const todayLog =
-      currentWeekLogs.find((l) => l.log_date === formatDateUtc(today)) ?? null;
+    const todayLog = currentWeekLogs.find((l) => l.log_date === todayIso) ?? null;
 
     return reply.send({
       user,
@@ -248,17 +239,14 @@ export async function logRoutes(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const today = new Date();
-    const currentWeekStart = new Date(today);
-    currentWeekStart.setUTCDate(today.getUTCDate() - 6);
-    const prevWeekEnd = new Date(currentWeekStart);
-    prevWeekEnd.setUTCDate(currentWeekStart.getUTCDate() - 1);
-    const prevWeekStart = new Date(prevWeekEnd);
-    prevWeekStart.setUTCDate(prevWeekEnd.getUTCDate() - 6);
+    const todayIso = getBangkokDateIso();
+    const currentWeekStartIso = addDaysIso(todayIso, -6);
+    const prevWeekEndIso = addDaysIso(currentWeekStartIso, -1);
+    const prevWeekStartIso = addDaysIso(prevWeekEndIso, -6);
 
     const [currentWeekLogs, previousWeekLogs] = await Promise.all([
-      listDailyLogs(userId, formatDateUtc(currentWeekStart), formatDateUtc(today)),
-      listDailyLogs(userId, formatDateUtc(prevWeekStart), formatDateUtc(prevWeekEnd)),
+      listDailyLogs(userId, currentWeekStartIso, todayIso),
+      listDailyLogs(userId, prevWeekStartIso, prevWeekEndIso),
     ]);
 
     const review = calculateWeeklyAdaptiveReview({

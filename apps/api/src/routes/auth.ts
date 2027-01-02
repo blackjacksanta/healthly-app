@@ -14,6 +14,7 @@ import {
   verifyGoogleIdToken,
   verifyRefreshToken,
 } from '../lib/auth.js';
+import { createRateLimiter } from '../lib/rateLimit.js';
 import {
   consumeRefreshToken,
   createAnonymousUser,
@@ -75,7 +76,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   /**
    * Create a Guest / Anonymous session for lazy-login onboarding.
    */
-  app.post('/api/auth/guest', async (request, reply) => {
+  const guestRateLimit = createRateLimiter({ name: 'auth-guest', max: 10, windowMs: 60_000 });
+  app.post('/api/auth/guest', { preHandler: guestRateLimit }, async (request, reply) => {
     const user = await createAnonymousUser();
     const deviceInfo = request.headers['user-agent'] ?? null;
     const { accessToken, refreshToken } = await issueSession({ user, deviceInfo });

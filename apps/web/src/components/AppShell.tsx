@@ -12,6 +12,7 @@ import {
   IconSettings,
   IconUtensils,
 } from '@/components/Icons';
+import { RealtimeClock } from '@/components/RealtimeClock';
 import { webApi } from '@/lib/api';
 
 const NAV_ITEMS = [
@@ -86,6 +87,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </nav>
+
+            {/* Compact Realtime Clock (Asia/Bangkok) */}
+            <RealtimeClock />
 
             {/* Account Profile Pill */}
             {account && (

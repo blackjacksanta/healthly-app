@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../lib/auth.js';
+import { createRateLimiter } from '../lib/rateLimit.js';
 
 const analyzeBodySchema = z.object({
   provider: z.enum(['gemini', 'openai']).optional(),
@@ -262,9 +263,10 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
    * Stateless BYOK proxy: analyzes a food photo and/or description into calories & macros.
    * The user's API key is read strictly from `x-ai-api-key` and is NEVER stored or logged.
    */
+  const aiRateLimit = createRateLimiter({ name: 'ai-analyze', max: 15, windowMs: 60_000 });
   app.post(
     '/api/ai/analyze-meal',
-    { preHandler: requireAuth, bodyLimit: 10 * 1024 * 1024 },
+    { preHandler: [requireAuth, aiRateLimit], bodyLimit: 10 * 1024 * 1024 },
     async (request, reply) => {
       const parsed = analyzeBodySchema.safeParse(request.body);
       if (!parsed.success) {

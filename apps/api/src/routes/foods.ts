@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { createRateLimiter } from '../lib/rateLimit.js';
 import { config } from '../config.js';
 import { requireAuth } from '../lib/auth.js';
 import {
@@ -271,7 +272,8 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
    * Hybrid food search with Thai normalization, Thai->English translation,
    * fast 3.5s external timeouts, and 10-minute result caching.
    */
-  app.get('/api/foods/search', async (request, reply) => {
+  const foodSearchLimit = createRateLimiter({ name: 'food-search', max: 60, windowMs: 60_000 });
+  app.get('/api/foods/search', { preHandler: foodSearchLimit }, async (request, reply) => {
     const parsed = searchQuerySchema.safeParse(request.query);
     if (!parsed.success) {
       return reply.status(400).send({

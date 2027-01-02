@@ -53,6 +53,62 @@ export interface AiMealAnalysisResult {
   note: string;
 }
 
+export interface MealLogItem {
+  id: string;
+  user_id: string;
+  log_date: string;
+  meal_order: number;
+  food_name: string;
+  serving_label: string | null;
+  grams: number | null;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  created_at: string;
+}
+
+export interface FavoriteFood {
+  id: string;
+  user_id: string;
+  food_name: string;
+  serving_label: string | null;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  created_at: string;
+}
+
+export interface WorkoutSetLog {
+  id: string;
+  user_id: string;
+  log_date: string;
+  exercise_name: string;
+  set_number: number;
+  weight_kg: number;
+  reps: number;
+  rpe: number | null;
+  created_at: string;
+}
+
+export interface OverloadSuggestion {
+  exercise_name: string;
+  last_date: string | null;
+  last_best_weight_kg: number | null;
+  last_best_reps: number | null;
+  suggested_weight_kg: number | null;
+  suggested_reps: number | null;
+  reason: string;
+}
+
+export interface DailyMealTotals {
+  actual_calories: number;
+  actual_protein_g: number;
+  actual_carbs_g: number;
+  actual_fat_g: number;
+}
+
 export interface DashboardResponse {
   user: UserSummary;
   profile: UserBaseProfile | null;
@@ -552,6 +608,90 @@ export const webApi = {
     }),
   deleteExtraActivity: (activityId: string) =>
     apiFetch<void>(`/api/activities/${activityId}`, { method: 'DELETE' }),
+
+  // Itemized Meal Logs, Recent & Favorites
+  listMealLogs: (date: string) =>
+    apiFetch<{ items: MealLogItem[] }>(`/api/meal-logs/${date}`),
+  addMealLog: (
+    date: string,
+    payload: {
+      mode_id?: string | null;
+      meal_order?: number;
+      food_name: string;
+      serving_label?: string | null;
+      grams?: number | null;
+      calories: number;
+      protein_g: number;
+      carbs_g: number;
+      fat_g: number;
+    },
+  ) =>
+    apiFetch<{ item: MealLogItem; totals: DailyMealTotals }>(`/api/meal-logs/${date}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteMealLog: (itemId: string) =>
+    apiFetch<{ deleted: boolean; log_date?: string; totals?: DailyMealTotals }>(
+      `/api/meal-logs/${itemId}`,
+      { method: 'DELETE' },
+    ),
+  copyMealLogsFrom: (targetDate: string, sourceDate: string, modeId?: string | null) =>
+    apiFetch<{ copied_count: number; items: MealLogItem[]; totals: DailyMealTotals }>(
+      `/api/meal-logs/${targetDate}/copy-from`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ source_date: sourceDate, mode_id: modeId ?? null }),
+      },
+    ),
+  listRecentFoods: () =>
+    apiFetch<{
+      items: Array<
+        Pick<MealLogItem, 'food_name' | 'serving_label' | 'calories' | 'protein_g' | 'carbs_g' | 'fat_g'>
+      >;
+    }>('/api/meal-logs/recent'),
+  listFavorites: () => apiFetch<{ favorites: FavoriteFood[] }>('/api/favorites'),
+  saveFavorite: (payload: {
+    food_name: string;
+    serving_label?: string | null;
+    calories: number;
+    protein_g: number;
+    carbs_g: number;
+    fat_g: number;
+  }) =>
+    apiFetch<{ favorite: FavoriteFood }>('/api/favorites', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteFavorite: (id: string) =>
+    apiFetch<void>(`/api/favorites/${id}`, { method: 'DELETE' }),
+
+  // Per-set Workout Logs & Progressive Overload
+  listWorkoutSets: (date: string) =>
+    apiFetch<{ sets: WorkoutSetLog[] }>(`/api/workout-sets/${date}`),
+  addWorkoutSet: (
+    date: string,
+    payload: {
+      exercise_name: string;
+      set_number?: number;
+      weight_kg: number;
+      reps: number;
+      rpe?: number | null;
+    },
+  ) =>
+    apiFetch<{ set: WorkoutSetLog }>(`/api/workout-sets/${date}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteWorkoutSet: (id: string) =>
+    apiFetch<void>(`/api/workout-sets/${id}`, { method: 'DELETE' }),
+  getOverloadSuggestion: (exerciseName: string, excludeDate?: string) => {
+    const qs = new URLSearchParams({ exercise_name: exerciseName });
+    if (excludeDate) qs.set('exclude_date', excludeDate);
+    return apiFetch<{ suggestion: OverloadSuggestion }>(
+      `/api/workout-sets/overload?${qs.toString()}`,
+    );
+  },
+
   rebalanceMeals: (payload: {
     mode_id?: string;
     consumed: { calories: number; protein_g: number; carbs_g: number; fat_g: number };

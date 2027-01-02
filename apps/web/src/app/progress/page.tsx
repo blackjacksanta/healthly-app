@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Mascot } from '@/components/Mascot';
 import { type DashboardResponse, webApi } from '@/lib/api';
+import { addDaysIso, getBangkokDateIso } from '@/lib/date';
 import { estimateWorkoutCalories } from '@/lib/exerciseMeta';
 
 function getIsoDayOfWeekUtc(iso: string): number {
@@ -14,16 +15,6 @@ function getIsoDayOfWeekUtc(iso: string): number {
 }
 
 type RangeDays = 7 | 14 | 30;
-
-function formatIsoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-function getDateDaysAgo(days: number): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - days);
-  return formatIsoDate(d);
-}
 
 function formatThaiShortDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -253,13 +244,14 @@ export default function ProgressPage() {
   const [sleepInput, setSleepInput] = useState('');
   const [energyInput, setEnergyInput] = useState('4');
   const [saving, setSaving] = useState(false);
+  const [applyingReview, setApplyingReview] = useState(false);
 
   async function loadData(days: RangeDays, showSkeleton = true) {
     if (showSkeleton) setLoading(true);
     setError(null);
     try {
-      const from = getDateDaysAgo(days - 1);
-      const to = formatIsoDate(new Date());
+      const to = getBangkokDateIso();
+      const from = addDaysIso(to, -(days - 1));
       const [dash, logsRes] = await Promise.all([
         webApi.getDashboard(),
         webApi.listLogs(from, to),
@@ -326,6 +318,33 @@ export default function ProgressPage() {
       setError(err instanceof Error ? err.message : 'บันทึกข้อมูลไม่สำเร็จ');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleApplyWeeklyReview() {
+    const mode = dashboard?.active_mode;
+    const review = dashboard?.weekly_review;
+    if (!mode || !review || applyingReview) return;
+    setApplyingReview(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const nextCalories = review.recommended_calories;
+      const ratio = mode.target_calories > 0 ? nextCalories / mode.target_calories : 1;
+      await webApi.updateMode(mode.id, {
+        target_calories: nextCalories,
+        protein_g: Math.max(40, Math.round(mode.protein_g * ratio)),
+        carbs_g: Math.max(50, Math.round(mode.carbs_g * ratio)),
+        fat_g: Math.max(20, Math.round(mode.fat_g * ratio)),
+      });
+      setNotice(
+        `อัปเดตเป้าหมายโหมด "${mode.name}" เป็น ${nextCalories.toLocaleString()} kcal/วัน พร้อมปรับ Macros ตามคำแนะนำประจำสัปดาห์เรียบร้อยแล้ว`,
+      );
+      await loadData(range, false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ไม่สามารถอัปเดตเป้าหมายใหม่ได้');
+    } finally {
+      setApplyingReview(false);
     }
   }
 
@@ -618,9 +637,24 @@ export default function ProgressPage() {
                 สรุปคำแนะนำปรับแผนประจำสัปดาห์
               </h2>
             </div>
-            <Link href="/modes" className="btn-secondary px-3.5 py-1.5 text-xs">
-              จัดการโหมดแผนการ
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {dashboard?.active_mode &&
+                weeklyReview.recommended_calories !== dashboard.active_mode.target_calories && (
+                  <button
+                    type="button"
+                    disabled={applyingReview}
+                    onClick={handleApplyWeeklyReview}
+                    className="btn-primary px-4 py-1.5 text-xs"
+                  >
+                    {applyingReview
+                      ? 'กำลังอัปเดต...'
+                      : `ใช้เป้าหมายใหม่ (${weeklyReview.recommended_calories.toLocaleString()} kcal)`}
+                  </button>
+                )}
+              <Link href="/modes" className="btn-secondary px-3.5 py-1.5 text-xs">
+                จัดการโหมดแผนการ
+              </Link>
+            </div>
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-3">

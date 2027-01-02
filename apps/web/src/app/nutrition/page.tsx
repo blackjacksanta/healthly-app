@@ -8,6 +8,7 @@ import { AnimatedListItem, useAnimatedRemoval } from '@/components/AnimatedPrese
 import { FoodPickerModal } from '@/components/FoodPickerModal';
 import { FoodThumbnail } from '@/components/FoodThumbnail';
 import { InfoReferenceButton } from '@/components/InfoReferenceButton';
+import { TodayMealLogPanel } from '@/components/TodayMealLogPanel';
 import { Mascot } from '@/components/Mascot';
 import { type FoodSearchItem, webApi } from '@/lib/api';
 
@@ -114,6 +115,7 @@ export default function NutritionPage() {
 
   const [editingMeal, setEditingMeal] = useState<MealTemplate | null>(null);
   const [recentLogged, setRecentLogged] = useState<QuickAddItem[]>([]);
+  const [mealLogRefresh, setMealLogRefresh] = useState(0);
 
   // Inline Hybrid Menu Browser
   const [searchQuery, setSearchQuery] = useState('');
@@ -298,19 +300,31 @@ export default function NutritionPage() {
     setLogging(true);
     setError(null);
     try {
-      const nextKcal = Math.max(0, (todayLog?.actual_calories ?? 0) + item.kcal);
-      const nextP = Math.max(0, (todayLog?.actual_protein_g ?? 0) + item.p);
-      const nextC = Math.max(0, (todayLog?.actual_carbs_g ?? 0) + item.c);
-      const nextF = Math.max(0, (todayLog?.actual_fat_g ?? 0) + item.f);
-
-      const res = await webApi.upsertDailyLog(todayDate, {
+      const res = await webApi.addMealLog(todayDate, {
         mode_id: activeMode.id,
-        actual_calories: nextKcal,
-        actual_protein_g: nextP,
-        actual_carbs_g: nextC,
-        actual_fat_g: nextF,
+        meal_order: 1,
+        food_name: item.label,
+        calories: item.kcal,
+        protein_g: item.p,
+        carbs_g: item.c,
+        fat_g: item.f,
       });
-      setTodayLog(res.log);
+      setTodayLog((prev) =>
+        prev
+          ? { ...prev, ...res.totals }
+          : {
+              id: res.item.id,
+              user_id: res.item.user_id,
+              mode_id: activeMode.id,
+              log_date: todayDate,
+              morning_weight_kg: null,
+              sleep_hours: null,
+              energy_level: null,
+              workout_completed: false,
+              ...res.totals,
+            },
+      );
+      setMealLogRefresh((n) => n + 1);
       if (item.kcal > 0) {
         setRecentLogged((prev) => [item, ...prev].slice(0, 8));
         setNotice(`บันทึก "${item.label}" (+${item.kcal} kcal) เข้าประวัติวันนี้แล้ว`);
@@ -737,7 +751,31 @@ export default function NutritionPage() {
         </div>
       )}
 
-      {/* 2. Grouped Meal Slots (Multiple dishes allowed per meal!) */}
+      {/* 2. Itemized Meal Logs, Favorites, Recent & Copy Yesterday */}
+      <TodayMealLogPanel
+        todayDate={todayDate}
+        activeModeId={activeMode.id}
+        refreshToken={mealLogRefresh}
+        onTotalsChanged={(totals) =>
+          setTodayLog((prev) =>
+            prev
+              ? { ...prev, ...totals }
+              : {
+                  id: 'local',
+                  user_id: '',
+                  mode_id: activeMode.id,
+                  log_date: todayDate,
+                  morning_weight_kg: null,
+                  sleep_hours: null,
+                  energy_level: null,
+                  workout_completed: false,
+                  ...totals,
+                },
+          )
+        }
+      />
+
+      {/* 3. Grouped Meal Slots (Multiple dishes allowed per meal!) */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-zinc-950">

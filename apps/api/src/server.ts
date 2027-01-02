@@ -9,9 +9,11 @@ import { authRoutes } from './routes/auth.js';
 import { foodRoutes } from './routes/foods.js';
 import { healthRoutes } from './routes/health.js';
 import { logRoutes } from './routes/logs.js';
+import { mealLogRoutes } from './routes/mealLogs.js';
 import { modeRoutes } from './routes/modes.js';
 import { planRoutes, publicCatalogRoutes } from './routes/plans.js';
 import { userRoutes } from './routes/user.js';
+import { workoutSetRoutes } from './routes/workoutSets.js';
 
 async function bootstrap() {
   const app = Fastify({
@@ -43,14 +45,26 @@ async function bootstrap() {
   await app.register(modeRoutes);
   await app.register(planRoutes);
   await app.register(logRoutes);
+  await app.register(mealLogRoutes);
+  await app.register(workoutSetRoutes);
 
-  app.setErrorHandler((error, _request, reply) => {
-    app.log.error(error);
+  app.setErrorHandler((error, request, reply) => {
     const errObj = error instanceof Error ? error : new Error(String(error));
     const statusCode =
       typeof (error as { statusCode?: number }).statusCode === 'number'
         ? (error as { statusCode: number }).statusCode
         : 500;
+    app.log.error(
+      {
+        err: errObj.message,
+        stack: config.isProduction ? undefined : errObj.stack,
+        statusCode,
+        method: request.method,
+        url: request.url,
+        userId: request.authUser?.id ?? null,
+      },
+      'Unhandled API error',
+    );
     reply.status(statusCode).send({
       error: statusCode >= 500 ? 'Internal Server Error' : 'Request Error',
       message: statusCode >= 500 ? 'An unexpected error occurred.' : errObj.message,
@@ -69,7 +83,7 @@ async function bootstrap() {
   process.on('SIGTERM', shutdown);
 
   await app.listen({ port: config.port, host: '0.0.0.0' });
-  app.log.info(`Healthy APP API listening on http://0.0.0.0:${config.port}`);
+  app.log.info(`PuenKhumKal API listening on http://0.0.0.0:${config.port}`);
 }
 
 bootstrap().catch((err) => {

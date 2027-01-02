@@ -14,6 +14,7 @@ import { ExercisePickerModal } from '@/components/ExercisePickerModal';
 import { InfoReferenceButton } from '@/components/InfoReferenceButton';
 import { Mascot } from '@/components/Mascot';
 import { MuscleDiagram } from '@/components/MuscleDiagram';
+import { WorkoutSetLoggerPanel } from '@/components/WorkoutSetLoggerPanel';
 import { webApi } from '@/lib/api';
 import {
   MUSCLE_LABELS_TH,
@@ -707,6 +708,16 @@ export default function WorkoutsPage() {
           {error}
         </div>
       )}
+
+      {/* Per-Set Workout Logger & Progressive Overload Hints */}
+      <WorkoutSetLoggerPanel
+        todayDate={todayDate}
+        suggestedExercises={
+          (todayWorkout?.exercises ?? workouts.flatMap((w) => w.exercises ?? [])).map(
+            (e) => e.exercise_name,
+          )
+        }
+      />
 
       {workouts.length === 0 ? (
         <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-500">
